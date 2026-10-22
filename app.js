@@ -2542,8 +2542,8 @@ const TM_CONTENT_WIDTH_PX = 384; // MP-B20と同じ印字内容幅
 const TM_HEAD_TO_CUTTER_PX = 76;
 // カット後に紙へ残る下部余白（ヘッド分だけのとき下部が短くなりすぎる）
 const TM_VISIBLE_BOTTOM_PX = 24; // 約3mm
-// 印字内容を上へ約2mm移動（203dpiで16ドット）
-const TM_TOP_SHIFT_PX = 16;
+// ヘッダー上端がカッター側で欠けないよう、約2mm空けてから描く（203dpiで16ドット）
+const TM_TOP_PAD_PX = 16;
 
 // 内容キャンバスをプリンター印字幅の中央へ配置（左寄り防止）
 function centerCanvasOnPrintWidth(sourceCanvas, printWidthPx) {
@@ -2560,63 +2560,6 @@ function centerCanvasOnPrintWidth(sourceCanvas, printWidthPx) {
     ctx.imageSmoothingEnabled = false;
     const x = Math.round((targetWidth - sourceCanvas.width) / 2);
     ctx.drawImage(sourceCanvas, x, 0);
-    return out;
-}
-
-// 上端のほぼ白い行を最大 maxTrimPx まで切り詰める（文字本体は切らない）
-function trimLeadingWhiteRows(canvas, maxTrimPx) {
-    const maxTrim = Math.max(0, maxTrimPx | 0);
-    if (!maxTrim || !canvas.height) return canvas;
-
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    const width = canvas.width;
-    const height = canvas.height;
-    const data = ctx.getImageData(0, 0, width, Math.min(height, maxTrim)).data;
-    const inkLimit = Math.max(1, Math.floor(width * 0.004)); // ごく薄いノイズは白行扱い
-    let trim = 0;
-
-    for (let y = 0; y < maxTrim && y < height; y++) {
-        let dark = 0;
-        for (let x = 0; x < width; x++) {
-            const i = (y * width + x) * 4;
-            const lum = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
-            if (data[i + 3] > 32 && lum < 200) {
-                dark += 1;
-                if (dark > inkLimit) break;
-            }
-        }
-        if (dark > inkLimit) break;
-        trim += 1;
-    }
-
-    if (trim <= 0) return canvas;
-
-    const out = document.createElement('canvas');
-    out.width = width;
-    out.height = height - trim;
-    const outCtx = out.getContext('2d');
-    outCtx.imageSmoothingEnabled = false;
-    outCtx.drawImage(
-        canvas,
-        0, trim, width, out.height,
-        0, 0, width, out.height
-    );
-    return out;
-}
-
-// 内容を上へずらす（上端 shiftPx は切り捨て、高さは維持して下側が白くなる）
-function shiftCanvasUp(canvas, shiftPx) {
-    const shift = Math.max(0, shiftPx | 0);
-    if (!shift || shift >= canvas.height) return canvas;
-
-    const out = document.createElement('canvas');
-    out.width = canvas.width;
-    out.height = canvas.height;
-    const ctx = out.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, out.width, out.height);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(canvas, 0, -shift);
     return out;
 }
 
@@ -2670,10 +2613,11 @@ async function buildTmRasterPrintXml(serialNumber, modelNumber, category, operat
         purchasePrice, batteryCost, beltCost, desiredPrice
     );
     // 内容はMP-B20と同じ384幅を420幅へ中央配置。
-    // 印字を上部へ約2mm上げ、下部はカット位置＋見える余白を確保する。
+    // 上端を切り詰めるとヘッダーが欠けるので、約2mmの余白を残す。
+    // 下部はカット位置＋見える余白を確保する。
     // 画像は1枚送信。掠れ防止のため描画倍率はMP-B20と同じ3、二値化もやや濃いめ。
     const contentCanvas = await renderThermalLabelCanvas(labelData, {
-        paddingTop: 0,
+        paddingTop: TM_TOP_PAD_PX,
         paddingBottom: TM_HEAD_TO_CUTTER_PX + TM_VISIBLE_BOTTOM_PX,
         supersample: 3,
         inkThreshold: 155
@@ -2681,12 +2625,7 @@ async function buildTmRasterPrintXml(serialNumber, modelNumber, category, operat
     if (contentCanvas.width !== TM_CONTENT_WIDTH_PX) {
         console.warn('TM内容幅が想定外です:', contentCanvas.width);
     }
-    // 白行を優先して詰め、足りない分だけ内容を上へずらして合計約2mm上げる
-    const trimmed = trimLeadingWhiteRows(contentCanvas, TM_TOP_SHIFT_PX);
-    const alreadyTrimmed = contentCanvas.height - trimmed.height;
-    const remainShift = Math.max(0, TM_TOP_SHIFT_PX - alreadyTrimmed);
-    const raised = shiftCanvasUp(trimmed, remainShift);
-    const canvas = centerCanvasOnPrintWidth(raised, TM_58MM_PRINT_WIDTH_PX);
+    const canvas = centerCanvasOnPrintWidth(contentCanvas, TM_58MM_PRINT_WIDTH_PX);
     const raster = canvasToEposMonoRaster(canvas, 175);
     const xml = buildEposRasterPrintXml(raster, {
         bandHeight: raster.height,
