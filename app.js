@@ -577,7 +577,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const circlePriceField = document.getElementById('circlePrice');
     if (circlePriceField) {
-        circlePriceField.checked = loadCirclePrice();
+        // 起動時は常にオフ。必要ならその都度ONにする
+        circlePriceField.checked = false;
+        saveCirclePrice(false);
         circlePriceField.addEventListener('change', function() {
             saveCirclePrice(this.checked);
             syncStoreNameVisibility();
