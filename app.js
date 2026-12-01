@@ -165,20 +165,23 @@ function renderStoreNameManagerList() {
         selectBtn.addEventListener('click', function() {
             applyStoreNameSelection(name);
         });
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'store-manager-item-delete';
-        delBtn.textContent = '削除';
-        delBtn.addEventListener('click', function() {
-            if (!window.confirm('この店舗名を削除しますか？')) return;
-            removeStoreName(name);
-            renderStoreNameManagerList();
-            showMessage('店舗名を削除しました', 'success');
-        });
-
         actions.appendChild(selectBtn);
-        actions.appendChild(delBtn);
+
+        // 削除はメニューの店舗名登録（管理）時のみ
+        if (storeManagerMode !== 'pick') {
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'store-manager-item-delete';
+            delBtn.textContent = '削除';
+            delBtn.addEventListener('click', function() {
+                if (!window.confirm('この店舗名を削除しますか？')) return;
+                removeStoreName(name);
+                renderStoreNameManagerList();
+                showMessage('店舗名を削除しました', 'success');
+            });
+            actions.appendChild(delBtn);
+        }
+
         row.appendChild(label);
         row.appendChild(actions);
         host.appendChild(row);
@@ -190,10 +193,15 @@ function openStoreNameManager(mode) {
     const modal = document.getElementById('storeNameManager');
     const title = document.getElementById('storeNameManagerTitle');
     const input = document.getElementById('managerStoreNameInput');
+    const registerBox = document.querySelector('.store-manager-register');
     if (!modal) return;
 
     if (title) {
         title.textContent = storeManagerMode === 'pick' ? '店舗名を選択' : '店舗名一覧';
+    }
+    if (registerBox) {
+        // V選択時は新規登録欄も出さない
+        registerBox.hidden = storeManagerMode === 'pick';
     }
     if (input) {
         input.value = '';
@@ -218,7 +226,12 @@ function closeStoreNameManager() {
 }
 
 function requestStoreNameAccess(mode) {
-    showStorePasswordPrompt(mode === 'pick' ? 'storePick' : 'storeManage');
+    // V（選択）は暗証番号不要。メニューの店舗名登録だけパスワード必須
+    if (mode === 'pick') {
+        openStoreNameManager('pick');
+        return;
+    }
+    showStorePasswordPrompt('storeManage');
 }
 
 function loadCirclePrice() {
