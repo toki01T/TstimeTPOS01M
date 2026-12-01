@@ -89,75 +89,30 @@ function registerStoreName(name) {
 }
 
 function removeStoreName(name) {
-    const value = String(name || '').trim();
+    const value = normalizeStoreNameText(name);
     const list = loadStoreNameList().filter(function(item) { return item !== value; });
     saveStoreNameList(list);
     return list;
 }
 
-function renderMenuStoreList() {
-    const host = document.getElementById('menuStoreList');
-    if (!host) return;
-    const list = loadStoreNameList();
-    host.innerHTML = '';
-    if (!list.length) {
-        const empty = document.createElement('p');
-        empty.className = 'menu-info menu-info-sub';
-        empty.textContent = '登録済みの店舗はまだありません';
-        host.appendChild(empty);
-        return;
-    }
-
-    list.forEach(function(name) {
-        const row = document.createElement('div');
-        row.className = 'menu-store-item';
-
-        const label = document.createElement('div');
-        label.className = 'menu-store-item-name';
-        label.textContent = name;
-
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'menu-store-item-delete';
-        del.textContent = '削除';
-        del.addEventListener('click', function() {
-            removeStoreName(name);
-            renderMenuStoreList();
-            renderStoreNameDropdown();
-            showMessage('店舗名を削除しました', 'success');
-        });
-
-        row.appendChild(label);
-        row.appendChild(del);
-        host.appendChild(row);
-    });
+// 一覧表示だけ伏せ字。印字用の実データはそのまま
+function maskStoreNameForDisplay(name) {
+    return String(name || '')
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '\n')
+        .split('\n')
+        .map(function(line) {
+            const chars = Array.from(String(line || ''));
+            if (!chars.length) return '';
+            if (chars.length === 1) return '*';
+            if (chars.length === 2) return chars[0] + '*';
+            const visible = Math.min(2, Math.max(1, Math.floor(chars.length / 4)));
+            return chars.slice(0, visible).join('') + '*'.repeat(chars.length - visible);
+        })
+        .join('\n');
 }
 
-function renderStoreNameDropdown() {
-    const listHost = document.getElementById('storeNameDropdownList');
-    if (!listHost) return;
-    const list = loadStoreNameList();
-    listHost.innerHTML = '';
-
-    if (!list.length) {
-        const empty = document.createElement('div');
-        empty.className = 'store-name-dropdown-empty';
-        empty.textContent = 'メニューから店舗名を登録すると、ここに一覧表示されます';
-        listHost.appendChild(empty);
-        return;
-    }
-
-    list.forEach(function(name) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'store-name-dropdown-item';
-        btn.textContent = name;
-        btn.addEventListener('click', function() {
-            applyStoreNameSelection(name);
-        });
-        listHost.appendChild(btn);
-    });
-}
+let storeManagerMode = 'manage'; // manage | pick
 
 function applyStoreNameSelection(name) {
     const field = document.getElementById('storeName');
@@ -166,17 +121,9 @@ function applyStoreNameSelection(name) {
     saveStoreName(field.value);
     autoGrowTextarea(field);
     closeStoreNameDropdown();
+    closeStoreNameManager();
     updatePreview();
     showMessage('店舗名をセットしました', 'success');
-}
-
-function openStoreNameDropdown() {
-    const dropdown = document.getElementById('storeNameDropdown');
-    const picker = document.getElementById('storeNamePickerBtn');
-    if (!dropdown) return;
-    renderStoreNameDropdown();
-    dropdown.hidden = false;
-    if (picker) picker.setAttribute('aria-expanded', 'true');
 }
 
 function closeStoreNameDropdown() {
@@ -186,14 +133,92 @@ function closeStoreNameDropdown() {
     if (picker) picker.setAttribute('aria-expanded', 'false');
 }
 
-function toggleStoreNameDropdown() {
-    const dropdown = document.getElementById('storeNameDropdown');
-    if (!dropdown) return;
-    if (dropdown.hidden) {
-        openStoreNameDropdown();
-    } else {
-        closeStoreNameDropdown();
+function renderStoreNameManagerList() {
+    const host = document.getElementById('storeNameManagerList');
+    if (!host) return;
+    const list = loadStoreNameList();
+    host.innerHTML = '';
+
+    if (!list.length) {
+        const empty = document.createElement('div');
+        empty.className = 'store-manager-empty';
+        empty.textContent = '登録済みの店舗はまだありません';
+        host.appendChild(empty);
+        return;
     }
+
+    list.forEach(function(name) {
+        const row = document.createElement('div');
+        row.className = 'store-manager-item';
+
+        const label = document.createElement('div');
+        label.className = 'store-manager-item-name';
+        label.textContent = maskStoreNameForDisplay(name);
+
+        const actions = document.createElement('div');
+        actions.className = 'store-manager-item-actions';
+
+        const selectBtn = document.createElement('button');
+        selectBtn.type = 'button';
+        selectBtn.className = 'store-manager-item-select';
+        selectBtn.textContent = '選択';
+        selectBtn.addEventListener('click', function() {
+            applyStoreNameSelection(name);
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'store-manager-item-delete';
+        delBtn.textContent = '削除';
+        delBtn.addEventListener('click', function() {
+            if (!window.confirm('この店舗名を削除しますか？')) return;
+            removeStoreName(name);
+            renderStoreNameManagerList();
+            showMessage('店舗名を削除しました', 'success');
+        });
+
+        actions.appendChild(selectBtn);
+        actions.appendChild(delBtn);
+        row.appendChild(label);
+        row.appendChild(actions);
+        host.appendChild(row);
+    });
+}
+
+function openStoreNameManager(mode) {
+    storeManagerMode = mode === 'pick' ? 'pick' : 'manage';
+    const modal = document.getElementById('storeNameManager');
+    const title = document.getElementById('storeNameManagerTitle');
+    const input = document.getElementById('managerStoreNameInput');
+    if (!modal) return;
+
+    if (title) {
+        title.textContent = storeManagerMode === 'pick' ? '店舗名を選択' : '店舗名一覧';
+    }
+    if (input) {
+        input.value = '';
+        autoGrowTextarea(input);
+    }
+
+    renderStoreNameManagerList();
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+
+    const sideMenu = document.getElementById('sideMenu');
+    const overlay = document.getElementById('overlay');
+    if (sideMenu) sideMenu.classList.remove('active');
+    if (overlay) overlay.classList.remove('active');
+}
+
+function closeStoreNameManager() {
+    const modal = document.getElementById('storeNameManager');
+    if (!modal) return;
+    modal.classList.remove('active');
+    modal.setAttribute('aria-hidden', 'true');
+}
+
+function requestStoreNameAccess(mode) {
+    showStorePasswordPrompt(mode === 'pick' ? 'storePick' : 'storeManage');
 }
 
 function loadCirclePrice() {
@@ -503,7 +528,6 @@ document.addEventListener('DOMContentLoaded', function() {
         sideMenu.classList.add('active');
         overlay.classList.add('active');
         updateSerialDisplay();
-        renderMenuStoreList();
     });
     
     closeMenu.addEventListener('click', function() {
@@ -764,18 +788,44 @@ document.addEventListener('DOMContentLoaded', function() {
         storeNamePickerBtn.addEventListener('click', function(e) {
             e.preventDefault();
             e.stopPropagation();
-            toggleStoreNameDropdown();
+            requestStoreNameAccess('pick');
         });
     }
 
-    document.addEventListener('click', function(e) {
-        const group = document.getElementById('storeNameGroup');
-        const dropdown = document.getElementById('storeNameDropdown');
-        if (!group || !dropdown || dropdown.hidden) return;
-        if (!group.contains(e.target)) {
-            closeStoreNameDropdown();
-        }
-    });
+    const openStoreNameManagerBtn = document.getElementById('openStoreNameManager');
+    if (openStoreNameManagerBtn) {
+        openStoreNameManagerBtn.addEventListener('click', function() {
+            requestStoreNameAccess('manage');
+        });
+    }
+
+    const closeStoreNameManagerBtn = document.getElementById('closeStoreNameManager');
+    if (closeStoreNameManagerBtn) {
+        closeStoreNameManagerBtn.addEventListener('click', closeStoreNameManager);
+    }
+
+    const managerRegisterBtn = document.getElementById('managerRegisterStoreName');
+    const managerStoreNameInput = document.getElementById('managerStoreNameInput');
+    if (managerRegisterBtn && managerStoreNameInput) {
+        managerRegisterBtn.addEventListener('click', function() {
+            const result = registerStoreName(managerStoreNameInput.value);
+            if (!result.ok) {
+                if (result.reason === 'duplicate') {
+                    showMessage('同じ店舗名はすでに登録されています', 'error');
+                } else {
+                    showMessage('店舗名を入力してください', 'error');
+                }
+                return;
+            }
+            managerStoreNameInput.value = '';
+            autoGrowTextarea(managerStoreNameInput);
+            renderStoreNameManagerList();
+            showMessage('店舗名を登録しました', 'success');
+        });
+        managerStoreNameInput.addEventListener('input', function() {
+            autoGrowTextarea(this);
+        });
+    }
 
     const circlePriceField = document.getElementById('circlePrice');
     if (circlePriceField) {
@@ -789,33 +839,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     syncStoreNameVisibility();
-    renderMenuStoreList();
-
-    const registerStoreNameBtn = document.getElementById('registerStoreName');
-    const menuStoreNameInput = document.getElementById('menuStoreNameInput');
-    if (registerStoreNameBtn && menuStoreNameInput) {
-        const doRegister = function() {
-            const result = registerStoreName(menuStoreNameInput.value);
-            if (!result.ok) {
-                if (result.reason === 'duplicate') {
-                    showMessage('同じ店舗名はすでに登録されています', 'error');
-                } else {
-                    showMessage('店舗名を入力してください', 'error');
-                }
-                return;
-            }
-            menuStoreNameInput.value = '';
-            autoGrowTextarea(menuStoreNameInput);
-            renderMenuStoreList();
-            renderStoreNameDropdown();
-            showMessage('店舗名を登録しました', 'success');
-        };
-        registerStoreNameBtn.addEventListener('click', doRegister);
-        // Enterは改行。登録はボタンで行う
-        menuStoreNameInput.addEventListener('input', function() {
-            autoGrowTextarea(this);
-        });
-    }
 
     const printNoticeField = document.getElementById('printNotice');
     if (printNoticeField) {
@@ -3735,14 +3758,40 @@ function applyQrPayload(payload, options) {
     updatePreview();
 }
 
+let passwordPromptPurpose = 'qr'; // qr | storeManage | storePick
+
+function setPasswordModalCopy(purpose) {
+    const text = document.getElementById('passwordModalText');
+    if (!text) return;
+    if (purpose === 'storeManage' || purpose === 'storePick') {
+        text.textContent = '店舗名一覧を開くにはパスワードが必要です';
+    } else {
+        text.textContent = 'QRコードの値札データを開くにはパスワードが必要です';
+    }
+}
+
+function showStorePasswordPrompt(purpose) {
+    passwordPromptPurpose = purpose === 'storePick' ? 'storePick' : 'storeManage';
+    showQrPasswordPrompt();
+}
+
 function showQrPasswordPrompt() {
     const modal = document.getElementById('passwordModal');
     const overlay = document.getElementById('overlay');
     const input = document.getElementById('qrPasswordInput');
     const error = document.getElementById('qrPasswordError');
 
+    // QR読取待ちがあるときは店舗用ではなくQR用として扱う
+    if (pendingQrEncrypted || pendingQrLegacyPayload) {
+        passwordPromptPurpose = 'qr';
+    } else if (passwordPromptPurpose !== 'storeManage' && passwordPromptPurpose !== 'storePick') {
+        passwordPromptPurpose = 'qr';
+    }
+    setPasswordModalCopy(passwordPromptPurpose);
+
     document.getElementById('sideMenu').classList.remove('active');
     document.getElementById('historyModal').classList.remove('active');
+    closeStoreNameManager();
 
     qrPasswordFailCount = 0;
 
@@ -3777,9 +3826,12 @@ function hideQrPasswordPrompt() {
     document.body.classList.remove('qr-locked');
     if (error) error.hidden = true;
     if (input) input.value = '';
+    passwordPromptPurpose = 'qr';
+    setPasswordModalCopy('qr');
 
     if (!document.getElementById('historyModal').classList.contains('active') &&
-        !document.getElementById('sideMenu').classList.contains('active')) {
+        !document.getElementById('sideMenu').classList.contains('active') &&
+        !(document.getElementById('storeNameManager') && document.getElementById('storeNameManager').classList.contains('active'))) {
         overlay.classList.remove('active');
     }
 }
@@ -3832,6 +3884,35 @@ function submitQrPasswordPrompt() {
     const input = document.getElementById('qrPasswordInput');
     const error = document.getElementById('qrPasswordError');
     const entered = input ? input.value.trim() : '';
+    const purpose = passwordPromptPurpose;
+
+    // 店舗名一覧用パスワード
+    if (purpose === 'storeManage' || purpose === 'storePick') {
+        if (entered === QR_LOAD_PASSWORD) {
+            const mode = purpose === 'storePick' ? 'pick' : 'manage';
+            hideQrPasswordPrompt();
+            openStoreNameManager(mode);
+            return;
+        }
+
+        qrPasswordFailCount += 1;
+        const remaining = QR_PASSWORD_MAX_ATTEMPTS - qrPasswordFailCount;
+        if (remaining <= 0) {
+            hideQrPasswordPrompt();
+            showMessage('パスワード認証に失敗しました', 'error');
+            return;
+        }
+        if (error) {
+            error.hidden = false;
+            error.textContent = 'パスワードが違います（残り' + remaining + '回）';
+        }
+        if (input) {
+            input.value = '';
+            input.focus();
+        }
+        return;
+    }
+
     const payload = resolveQrPayloadWithPassword(entered);
 
     if (!payload) {
@@ -3860,6 +3941,10 @@ function submitQrPasswordPrompt() {
 }
 
 function cancelQrPasswordPrompt() {
+    if (passwordPromptPurpose === 'storeManage' || passwordPromptPurpose === 'storePick') {
+        hideQrPasswordPrompt();
+        return;
+    }
     dismissQrAccessPage();
 }
 

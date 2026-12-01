@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
     <!-- 更新が端末のキャッシュに阻まれないよう、修正のたびにこの番号を上げる -->
-    <link rel="stylesheet" href="style.css?v=20261201i">
+    <link rel="stylesheet" href="style.css?v=20261201j">
 </head>
 <body>
     <div class="container">
@@ -94,11 +94,8 @@
                 <div class="menu-divider"></div>
 
                 <div class="menu-item">
-                    <label for="menuStoreNameInput">店舗名登録:</label>
-                    <textarea id="menuStoreNameInput" rows="3" maxlength="80" placeholder="店舗名を入力（改行可）"></textarea>
-                    <button type="button" id="registerStoreName" class="menu-button">登録</button>
-                    <p class="menu-info menu-info-sub">改行できます。登録した店舗は○ON時のVから選べます</p>
-                    <div class="menu-store-list" id="menuStoreList"></div>
+                    <button type="button" id="openStoreNameManager" class="menu-button">店舗名登録</button>
+                    <p class="menu-info menu-info-sub">パスワード後に全画面で一覧表示します</p>
                 </div>
 
                 <div class="menu-item">
@@ -126,6 +123,25 @@
                 </div>
                 <div class="history-list" id="historyList">
                     <!-- 履歴がここに動的に追加されます -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 店舗名一覧（全画面） -->
+        <div class="store-manager" id="storeNameManager" aria-hidden="true">
+            <div class="store-manager-panel">
+                <div class="store-manager-header">
+                    <h3 id="storeNameManagerTitle">店舗名一覧</h3>
+                    <button type="button" class="close-history" id="closeStoreNameManager" aria-label="閉じる">×</button>
+                </div>
+                <div class="store-manager-body">
+                    <div class="store-manager-register">
+                        <label for="managerStoreNameInput">新規登録（改行可）</label>
+                        <textarea id="managerStoreNameInput" rows="3" maxlength="80"></textarea>
+                        <button type="button" id="managerRegisterStoreName" class="menu-button">登録</button>
+                        <p class="menu-info menu-info-sub">一覧は伏せ字表示。印字時は正式名称で出ます</p>
+                    </div>
+                    <div class="store-manager-list" id="storeNameManagerList"></div>
                 </div>
             </div>
         </div>
@@ -170,7 +186,7 @@
                     <h3>パスワード入力</h3>
                 </div>
                 <div class="password-modal-body">
-                    <p class="password-modal-text">QRコードの値札データを開くにはパスワードが必要です</p>
+                    <p class="password-modal-text" id="passwordModalText">QRコードの値札データを開くにはパスワードが必要です</p>
                     <label for="qrPasswordInput" class="password-label">パスワード</label>
                     <input type="password" id="qrPasswordInput" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="パスワードを入力">
                     <p class="password-error" id="qrPasswordError" hidden>パスワードが違います</p>
@@ -293,9 +309,6 @@
                             <button type="button" id="storeNamePickerBtn" class="store-name-picker-btn" aria-label="登録店舗一覧" title="登録店舗一覧">V</button>
                         </div>
                         <textarea id="storeName" rows="3" maxlength="80"></textarea>
-                        <div class="store-name-dropdown" id="storeNameDropdown" hidden>
-                            <div class="store-name-dropdown-list" id="storeNameDropdownList"></div>
-                        </div>
                     </div>
 
                     <div class="form-group toggle-group">
@@ -330,7 +343,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <script src="epos-2.27.0.js" onerror="console.warn('ePOS SDK not loaded')"></script>
-    <script src="niimbot.js?v=20261201i"></script>
-    <script src="app.js?v=20261201i"></script>
+    <script src="niimbot.js?v=20261201j"></script>
+    <script src="app.js?v=20261201j"></script>
 </body>
 </html>
