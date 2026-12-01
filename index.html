@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
     <!-- 更新が端末のキャッシュに阻まれないよう、修正のたびにこの番号を上げる -->
-    <link rel="stylesheet" href="style.css?v=20261202h">
+    <link rel="stylesheet" href="style.css?v=20261202i">
 </head>
 <body>
     <div class="container">
@@ -63,6 +63,10 @@
                     <button type="button" class="menu-grid-btn" id="openReturnSettings">
                         <span class="menu-grid-title">戻り先を</span>
                         <span class="menu-grid-sub">テスト</span>
+                    </button>
+                    <button type="button" class="menu-grid-btn" id="openNoticeSettings">
+                        <span class="menu-grid-title">離れ印刷</span>
+                        <span class="menu-grid-sub">注意文設定</span>
                     </button>
                 </div>
                 <p class="menu-info menu-version-line">バージョン: <span id="appVersion">-</span></p>
@@ -176,6 +180,29 @@
                     <p class="menu-info">印刷後の戻り先:</p>
                     <p class="menu-info menu-info-sub" id="returnTarget">-</p>
                     <button type="button" id="testReturn" class="menu-button">戻り先をテスト</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 離れ印刷設定（全画面） -->
+        <div class="settings-screen" id="noticeSettings" aria-hidden="true">
+            <div class="settings-screen-panel">
+                <div class="settings-screen-header">
+                    <h3>離れ印刷</h3>
+                    <button type="button" class="close-history" id="closeNoticeSettings" aria-label="閉じる">×</button>
+                </div>
+                <div class="settings-screen-body">
+                    <p class="menu-info menu-info-sub">金額が大きく離れているときの注意文を印字します。○ON時は印字されません。</p>
+                    <div class="form-group toggle-group" id="printNoticeGroup">
+                        <label class="toggle-label">
+                            <span class="toggle-text">離れ印刷</span>
+                            <div class="toggle-switch">
+                                <input type="checkbox" id="printNotice" checked>
+                                <span class="toggle-slider"></span>
+                            </div>
+                        </label>
+                    </div>
+                    <p class="menu-info menu-info-sub" id="printNoticeStatus">現在: ON</p>
                 </div>
             </div>
         </div>
@@ -310,14 +337,12 @@
                 </div>
 
                 <div class="toggle-stack">
-                    <div class="form-group toggle-group">
-                        <label class="toggle-label">
-                            <span class="toggle-text">○</span>
-                            <div class="toggle-switch">
-                                <input type="checkbox" id="circlePrice">
-                                <span class="toggle-slider"></span>
-                            </div>
-                        </label>
+                    <div class="form-group circle-price-group">
+                        <button type="button" id="circlePrice" class="circle-price-btn" aria-pressed="false" title="素早く2回タップでON">
+                            <span class="circle-price-mark">○</span>
+                            <span class="circle-price-state" id="circlePriceState">OFF</span>
+                            <span class="circle-price-hint">素早く2回タップでON</span>
+                        </button>
                     </div>
 
                     <div class="form-group form-group-wide store-name-group" id="storeNameGroup" hidden>
@@ -331,16 +356,6 @@
                     <div class="form-group form-group-wide sale-price-group price-accent" id="salePriceGroup" hidden>
                         <label for="salePrice">売却金額</label>
                         <input type="text" id="salePrice" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done">
-                    </div>
-
-                    <div class="form-group toggle-group" id="printNoticeGroup">
-                        <label class="toggle-label">
-                            <span class="toggle-text">離れ印刷</span>
-                            <div class="toggle-switch">
-                                <input type="checkbox" id="printNotice" checked>
-                                <span class="toggle-slider"></span>
-                            </div>
-                        </label>
                     </div>
                 </div>
             </section>
@@ -365,7 +380,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <script src="epos-2.27.0.js" onerror="console.warn('ePOS SDK not loaded')"></script>
-    <script src="niimbot.js?v=20261202h"></script>
-    <script src="app.js?v=20261202h"></script>
+    <script src="niimbot.js?v=20261202i"></script>
+    <script src="app.js?v=20261202i"></script>
 </body>
 </html>

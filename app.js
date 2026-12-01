@@ -246,7 +246,59 @@ function saveCirclePrice(enabled) {
 
 function getCirclePriceEnabled() {
     const el = document.getElementById('circlePrice');
-    return !!(el && el.checked);
+    if (!el) return false;
+    if (el.tagName === 'INPUT') return !!el.checked;
+    return el.getAttribute('aria-pressed') === 'true';
+}
+
+function setCirclePriceEnabled(enabled, options) {
+    options = options || {};
+    const el = document.getElementById('circlePrice');
+    const on = !!enabled;
+    if (el) {
+        if (el.tagName === 'INPUT') {
+            el.checked = on;
+        } else {
+            el.setAttribute('aria-pressed', on ? 'true' : 'false');
+            el.classList.toggle('is-on', on);
+            const state = document.getElementById('circlePriceState');
+            if (state) state.textContent = on ? 'ON' : 'OFF';
+        }
+    }
+    saveCirclePrice(on);
+    if (!options.skipSync) syncCircleModeUi();
+    if (!options.skipPreview && typeof updatePreview === 'function') updatePreview();
+}
+
+function loadPrintNotice() {
+    try {
+        const raw = localStorage.getItem('printNotice');
+        if (raw === null) return true;
+        return raw === '1';
+    } catch (error) {
+        return true;
+    }
+}
+
+function savePrintNotice(enabled) {
+    try {
+        localStorage.setItem('printNotice', enabled ? '1' : '0');
+    } catch (error) {
+        console.warn('離れ印刷設定の保存に失敗しました', error);
+    }
+}
+
+function getPrintNoticeEnabled() {
+    const el = document.getElementById('printNotice');
+    if (el) return !!el.checked;
+    return loadPrintNotice();
+}
+
+function syncPrintNoticeStatus() {
+    const status = document.getElementById('printNoticeStatus');
+    if (status) {
+        status.textContent = '現在: ' + (getPrintNoticeEnabled() ? 'ON' : 'OFF');
+    }
 }
 
 function getStoreNameValue() {
@@ -266,19 +318,16 @@ function syncCircleModeUi() {
     const circle = document.getElementById('circlePrice');
     const storeGroup = document.getElementById('storeNameGroup');
     const saleGroup = document.getElementById('salePriceGroup');
-    const noticeGroup = document.getElementById('printNoticeGroup');
     const desiredLabel = document.querySelector('label[for="desiredPrice"]');
     if (!circle) return;
 
-    const on = !!circle.checked;
+    const on = getCirclePriceEnabled();
     if (storeGroup) {
         storeGroup.hidden = !on;
         if (on) autoGrowTextarea(document.getElementById('storeName'));
         else closeStoreNameDropdown();
     }
     if (saleGroup) saleGroup.hidden = !on;
-    // ○ON時は離れ印刷を出さない（売却金額モード）
-    if (noticeGroup) noticeGroup.hidden = on;
     if (desiredLabel) desiredLabel.textContent = on ? '希望金額' : '金額';
 }
 
@@ -685,6 +734,20 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    const openNoticeSettingsBtn = document.getElementById('openNoticeSettings');
+    if (openNoticeSettingsBtn) {
+        openNoticeSettingsBtn.addEventListener('click', function() {
+            syncPrintNoticeStatus();
+            openSettingsScreen('noticeSettings');
+        });
+    }
+    const closeNoticeSettingsBtn = document.getElementById('closeNoticeSettings');
+    if (closeNoticeSettingsBtn) {
+        closeNoticeSettingsBtn.addEventListener('click', function() {
+            closeSettingsScreen('noticeSettings');
+        });
+    }
+
     const scanQrBtn = document.getElementById('scanQrBtn');
     if (scanQrBtn) {
         scanQrBtn.addEventListener('click', function() {
@@ -925,22 +988,39 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    const circlePriceField = document.getElementById('circlePrice');
-    if (circlePriceField) {
-        // 起動時は常にオフ。必要ならその都度ONにする
-        circlePriceField.checked = false;
-        saveCirclePrice(false);
-        circlePriceField.addEventListener('change', function() {
-            saveCirclePrice(this.checked);
-            syncStoreNameVisibility();
-            updatePreview();
+    const circlePriceBtn = document.getElementById('circlePrice');
+    if (circlePriceBtn) {
+        // 起動時は常にオフ。素早く2回タップでON、ON中の1回タップでOFF
+        setCirclePriceEnabled(false, { skipPreview: true });
+        let lastTapAt = 0;
+        const DOUBLE_TAP_MS = 380;
+        circlePriceBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const now = Date.now();
+            if (getCirclePriceEnabled()) {
+                setCirclePriceEnabled(false);
+                lastTapAt = 0;
+                return;
+            }
+            if (lastTapAt && (now - lastTapAt) <= DOUBLE_TAP_MS) {
+                setCirclePriceEnabled(true);
+                lastTapAt = 0;
+                return;
+            }
+            lastTapAt = now;
         });
     }
     syncStoreNameVisibility();
 
     const printNoticeField = document.getElementById('printNotice');
     if (printNoticeField) {
-        printNoticeField.addEventListener('change', updatePreview);
+        printNoticeField.checked = loadPrintNotice();
+        syncPrintNoticeStatus();
+        printNoticeField.addEventListener('change', function() {
+            savePrintNotice(this.checked);
+            syncPrintNoticeStatus();
+            updatePreview();
+        });
     }
     
     // ボタンイベント
@@ -1144,7 +1224,7 @@ function buildLabelPrintData(serialNumber, modelNumber, category, operation, pur
     const salePrice = getSalePriceValue();
     // ○ON時は離れ注意文を出さない。OFF時のみ、店舗名がなければ離れ印刷を載せる
     const printNotice = !circlePrice &&
-        document.getElementById('printNotice').checked &&
+        getPrintNoticeEnabled() &&
         storeNameLines.length === 0;
     // 型番は入力された表記のまま印字する。
     // 英数字を全角にすると1文字ずつ全角の枠に収まって字間が空き、
@@ -1224,7 +1304,7 @@ function buildEposLabelData(serialNumber, modelNumber, category, operation, purc
         operation: operation || '',
         priceLines: priceLines,
         desiredLine: `${Number(desiredPrice).toLocaleString()}円`,
-        printNotice: document.getElementById('printNotice').checked && !getStoreNameValue(),
+        printNotice: getPrintNoticeEnabled() && !getStoreNameValue(),
         dateString: dateString,
         qrcodeNumber: qrcodeNumber,
         dataURL: generateDataURL(modelNumber, category, operation, purchasePrice, batteryCost, beltCost, desiredPrice, serialNumber)
@@ -1702,7 +1782,7 @@ function buildNimbotAutoprintPageUrl(serialNumber, modelNumber, category, operat
     params.set('price3', String(beltCost || ''));
     params.set('price4', String(desiredPrice || ''));
     params.set('price5', String(getSalePriceValue() || ''));
-    params.set('notice', document.getElementById('printNotice') && document.getElementById('printNotice').checked ? '1' : '0');
+    params.set('notice', getPrintNoticeEnabled() ? '1' : '0');
     params.set('circle', getCirclePriceEnabled() ? '1' : '0');
     params.set('store', getStoreNameValue());
     // Bluefy印字後の戻り先（Safari / ホーム画面アプリ）
@@ -1725,7 +1805,6 @@ function fillFormFromNimbotAutoprintParams(params) {
     const beltEl = document.getElementById('beltCost');
     const saleEl = document.getElementById('salePrice');
     const noticeEl = document.getElementById('printNotice');
-    const circleEl = document.getElementById('circlePrice');
     const storeEl = document.getElementById('storeName');
 
     if (modelEl) modelEl.value = params.get('model') || '';
@@ -1736,10 +1815,13 @@ function fillFormFromNimbotAutoprintParams(params) {
     if (saleEl && params.has('price5')) {
         saleEl.value = String(params.get('price5') || '').replace(/[^\d]/g, '');
     }
-    if (noticeEl) noticeEl.checked = params.get('notice') === '1';
-    if (circleEl && params.has('circle')) {
-        circleEl.checked = params.get('circle') === '1';
-        saveCirclePrice(circleEl.checked);
+    if (noticeEl) {
+        noticeEl.checked = params.get('notice') === '1';
+        savePrintNotice(noticeEl.checked);
+        syncPrintNoticeStatus();
+    }
+    if (params.has('circle')) {
+        setCirclePriceEnabled(params.get('circle') === '1', { skipPreview: true });
     }
     if (storeEl && params.has('store')) {
         storeEl.value = params.get('store') || '';
@@ -3905,10 +3987,8 @@ function applyQrPayload(payload, options) {
     if (payload.desiredPrice) document.getElementById('desiredPrice').value = payload.desiredPrice;
 
     // ○・店舗名・売却金額もQRから復元する
-    const circleField = document.getElementById('circlePrice');
-    if (circleField && payload.circlePrice != null) {
-        circleField.checked = !!payload.circlePrice;
-        saveCirclePrice(circleField.checked);
+    if (payload.circlePrice != null) {
+        setCirclePriceEnabled(!!payload.circlePrice, { skipPreview: true });
     }
 
     const storeField = document.getElementById('storeName');
@@ -4821,10 +4901,8 @@ function loadFromHistory(item) {
     document.getElementById('beltCost').value = item.beltCost || '';
     document.getElementById('desiredPrice').value = item.desiredPrice;
 
-    const circlePriceField = document.getElementById('circlePrice');
-    if (circlePriceField && item.circlePrice != null) {
-        circlePriceField.checked = !!item.circlePrice;
-        saveCirclePrice(circlePriceField.checked);
+    if (item.circlePrice != null) {
+        setCirclePriceEnabled(!!item.circlePrice, { skipPreview: true });
     }
 
     const storeNameField = document.getElementById('storeName');
