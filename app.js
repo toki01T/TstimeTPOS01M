@@ -2357,18 +2357,61 @@ function drawNimbotLeftText(ctx, text, x, y, fontFamily, size, weight) {
     ctx.fillText(text, xx, yy);
 }
 
-function drawNimbotBarcodeToCanvas(barcodeValue, maxWidth, height) {
+function renderNimbotBarcodeSvg(barcodeValue, moduleWidth, barHeight) {
     const svgNS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgNS, 'svg');
     JsBarcode(svg, barcodeValue, {
         format: 'CODE128',
         displayValue: false,
         margin: 0,
-        width: 1,
-        height: height,
+        width: Math.max(1, moduleWidth | 0),
+        height: Math.max(1, barHeight | 0),
         background: '#ffffff',
         lineColor: '#000000'
     });
+    return svg;
+}
+
+function loadSvgImage(svg) {
+    const xml = new XMLSerializer().serializeToString(svg);
+    const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+    return new Promise(function(resolve, reject) {
+        const img = new Image();
+        img.onload = function() { resolve(img); };
+        img.onerror = reject;
+        img.src = url;
+    });
+}
+
+function binarizeCanvas(ctx, width, height) {
+    const image = ctx.getImageData(0, 0, width, height);
+    const data = image.data;
+    for (let i = 0; i < data.length; i += 4) {
+        const lum = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+        const v = lum < 160 ? 0 : 255;
+        data[i] = v;
+        data[i + 1] = v;
+        data[i + 2] = v;
+        data[i + 3] = 255;
+    }
+    ctx.putImageData(image, 0, 0);
+}
+
+// 均一縮小は長いCODE128で縦が潰れるので、幅は整数モジュールで埋め、高さは枠いっぱい使う
+async function drawNimbotBarcodeToCanvas(barcodeValue, maxWidth, height) {
+    const probe = await loadSvgImage(renderNimbotBarcodeSvg(barcodeValue, 1, Math.max(20, height)));
+    const naturalWidth = Math.max(1, probe.width);
+    // 用紙幅に収まる最大の整数モジュール幅（最低2ドットで読みやすく）
+    let moduleWidth = Math.max(2, Math.floor(maxWidth / naturalWidth));
+    while (moduleWidth > 1 && naturalWidth * moduleWidth > maxWidth) {
+        moduleWidth -= 1;
+    }
+    moduleWidth = Math.max(1, moduleWidth);
+
+    const svg = renderNimbotBarcodeSvg(barcodeValue, moduleWidth, height);
+    const img = await loadSvgImage(svg);
+    const drawWidth = Math.min(maxWidth, Math.max(1, Math.floor(img.width)));
+    const drawHeight = height;
 
     const tmp = document.createElement('canvas');
     tmp.width = maxWidth;
@@ -2376,34 +2419,17 @@ function drawNimbotBarcodeToCanvas(barcodeValue, maxWidth, height) {
     const ctx = tmp.getContext('2d');
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, maxWidth, height);
-
-    const xml = new XMLSerializer().serializeToString(svg);
-    const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
-    return new Promise(function(resolve, reject) {
-        const img = new Image();
-        img.onload = function() {
-            const scale = Math.min(maxWidth / img.width, height / img.height);
-            const w = Math.max(1, Math.floor(img.width * scale));
-            const h = Math.max(1, Math.floor(img.height * scale));
-            ctx.imageSmoothingEnabled = false;
-            ctx.drawImage(img, Math.floor((maxWidth - w) / 2), Math.floor((height - h) / 2), w, h);
-            // バーコードを純白黒にしてPassPRNT/Niimbotの二値化で欠けないようにする
-            const image = ctx.getImageData(0, 0, maxWidth, height);
-            const data = image.data;
-            for (let i = 0; i < data.length; i += 4) {
-                const lum = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
-                const v = lum < 160 ? 0 : 255;
-                data[i] = v;
-                data[i + 1] = v;
-                data[i + 2] = v;
-                data[i + 3] = 255;
-            }
-            ctx.putImageData(image, 0, 0);
-            resolve(tmp);
-        };
-        img.onerror = reject;
-        img.src = url;
-    });
+    ctx.imageSmoothingEnabled = false;
+    // 横は中央寄せ、縦は枠の高さいっぱい（均一スケールしない）
+    ctx.drawImage(
+        img,
+        Math.floor((maxWidth - drawWidth) / 2),
+        0,
+        drawWidth,
+        drawHeight
+    );
+    binarizeCanvas(ctx, maxWidth, height);
+    return tmp;
 }
 
 // 添付レイアウト: T's time / 8桁 / 商品行 / ¥金額- / 注意文 / CODE128
@@ -2419,7 +2445,8 @@ async function renderNimbotB1LabelCanvas(record) {
     const fontFamily = MPB20_FONT_FAMILY;
     const noticeSize = 14;
     const noticeLine = 17;
-    const barcodeHeightTarget = 38;
+    // 50×30ラベル下部のバーコードを十分な高さで確保（均一縮小で潰さない）
+    const barcodeHeightTarget = 64;
     const priceSizeBase = 26;
     const headerBlock = 22;
     const productTop = marginY + headerBlock;
@@ -2489,7 +2516,7 @@ async function renderNimbotB1LabelCanvas(record) {
         priceSize -= 1;
         measureCtx.font = 'bold ' + priceSize + 'px ' + fontFamily;
     }
-    const minNeedAfterPrice = noticeBlock + 34 + marginY;
+    const minNeedAfterPrice = noticeBlock + barcodeHeightTarget + marginY;
     if (y + priceSize + 6 + minNeedAfterPrice > heightPx) {
         const allowed = heightPx - minNeedAfterPrice - y - 6;
         if (allowed >= 16) priceSize = Math.min(priceSize, allowed);
@@ -2497,24 +2524,30 @@ async function renderNimbotB1LabelCanvas(record) {
     drawNimbotLeftText(hiCtx, priceText, marginX, y, fontFamily, priceSize, 'bold');
     y += priceSize + 6;
 
+    // バーコード領域を先に固定し、注意文はその上の残りに収める
+    const barcodeHeight = barcodeHeightTarget;
+    const barcodeTop = heightPx - marginY - barcodeHeight;
+    const noticeBottomLimit = barcodeTop - 4;
+
     // 注意文は通常ウェイト（太字だと濃くなりすぎる）
     let noticeFont = noticeSize;
     measureCtx.font = 'normal ' + noticeFont + 'px ' + MPB20_FONT_REGULAR_FAMILY;
     NIMBOT_NOTICE_LINES.forEach(function(line) {
-        while (noticeFont > 12 && measureCtx.measureText(line).width > contentWidth) {
+        while (noticeFont > 11 && measureCtx.measureText(line).width > contentWidth) {
             noticeFont -= 1;
             measureCtx.font = 'normal ' + noticeFont + 'px ' + MPB20_FONT_REGULAR_FAMILY;
         }
     });
-    const noticeStep = Math.max(16, noticeFont + 3);
+    let noticeStep = Math.max(15, noticeFont + 2);
+    const noticeNeed = noticeStep * NIMBOT_NOTICE_LINES.length;
+    if (y + noticeNeed > noticeBottomLimit && NIMBOT_NOTICE_LINES.length > 0) {
+        noticeStep = Math.max(13, Math.floor((noticeBottomLimit - y) / NIMBOT_NOTICE_LINES.length));
+    }
     NIMBOT_NOTICE_LINES.forEach(function(line) {
+        if (y + noticeStep > noticeBottomLimit + 2) return;
         drawNimbotLeftText(hiCtx, line, marginX, y, MPB20_FONT_REGULAR_FAMILY, noticeFont, 'normal');
         y += noticeStep;
     });
-
-    y += 3;
-    const barcodeTop = Math.max(y, Math.min(y, heightPx - marginY - 30));
-    const barcodeHeight = Math.max(30, heightPx - barcodeTop - marginY);
 
     // 文字だけドット化（バーコードは後から等倍で重ねる）
     // 閾値を下げてグレー縁を黒にしすぎない（濃さ対策）
