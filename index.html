@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
     <!-- 更新が端末のキャッシュに阻まれないよう、修正のたびにこの番号を上げる -->
-    <link rel="stylesheet" href="style.css?v=20261201e">
+    <link rel="stylesheet" href="style.css?v=20261201f">
 </head>
 <body>
     <div class="container">
@@ -119,7 +119,7 @@
             </div>
         </div>
 
-        <!-- バーコード読取モーダル -->
+        <!-- バーコード読取モーダル（NIMBOT） -->
         <div class="password-modal" id="barcodeScanModal" aria-hidden="true">
             <div class="password-modal-content">
                 <div class="password-modal-header">
@@ -133,6 +133,22 @@
                 <button type="button" id="barcodeScanSubmit" class="menu-button">読み込む</button>
                 <button type="button" id="barcodeScanStop" class="menu-button-secondary">カメラ停止</button>
                 <p class="menu-info menu-info-sub" id="barcodeScanStatus"></p>
+            </div>
+        </div>
+
+        <!-- QR読取モーダル（値札のQR） -->
+        <div class="password-modal" id="qrScanModal" aria-hidden="true">
+            <div class="password-modal-content qr-scan-modal-content">
+                <div class="password-modal-header">
+                    <h3>QR読取</h3>
+                    <button type="button" class="close-history" id="closeQrScan" aria-label="閉じる">×</button>
+                </div>
+                <p class="qr-scan-lead">値札のQRコードを枠内に合わせてください</p>
+                <div class="qr-scan-frame">
+                    <video id="qrScanVideo" class="qr-scan-video" playsinline muted></video>
+                </div>
+                <p class="qr-scan-status" id="qrScanStatus"></p>
+                <button type="button" id="qrScanStop" class="menu-button-secondary">カメラ停止</button>
             </div>
         </div>
 
@@ -159,6 +175,10 @@
             <section class="form-section">
                 <div class="section-heading">
                     <h2>値札作成</h2>
+                </div>
+
+                <div class="qr-scan-bar">
+                    <button type="button" id="scanQrBtn" class="btn-qr-scan">QR読取</button>
                 </div>
 
                 <div class="form-grid">
@@ -291,7 +311,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <script src="epos-2.27.0.js" onerror="console.warn('ePOS SDK not loaded')"></script>
-    <script src="niimbot.js?v=20261201e"></script>
-    <script src="app.js?v=20261201e"></script>
+    <script src="niimbot.js?v=20261201f"></script>
+    <script src="app.js?v=20261201f"></script>
 </body>
 </html>

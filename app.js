@@ -356,10 +356,20 @@ document.addEventListener('DOMContentLoaded', function() {
         overlay.classList.remove('active');
     });
     
-    // オーバーレイクリック - サイドメニュー・履歴・パスワード確認を閉じる
+    // オーバーレイクリック - サイドメニュー・履歴・読取・パスワード確認を閉じる
     overlay.addEventListener('click', function() {
         if (document.getElementById('passwordModal').classList.contains('active')) {
             cancelQrPasswordPrompt();
+            return;
+        }
+        if (document.getElementById('qrScanModal') &&
+            document.getElementById('qrScanModal').classList.contains('active')) {
+            closeQrScanModal();
+            return;
+        }
+        if (document.getElementById('barcodeScanModal') &&
+            document.getElementById('barcodeScanModal').classList.contains('active')) {
+            closeBarcodeScanModal();
             return;
         }
         sideMenu.classList.remove('active');
@@ -397,6 +407,21 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('showHistory').addEventListener('click', function() {
         showHistoryModal();
     });
+
+    const scanQrBtn = document.getElementById('scanQrBtn');
+    if (scanQrBtn) {
+        scanQrBtn.addEventListener('click', function() {
+            openQrScanModal();
+        });
+    }
+    const closeQrScan = document.getElementById('closeQrScan');
+    if (closeQrScan) {
+        closeQrScan.addEventListener('click', closeQrScanModal);
+    }
+    const qrScanStop = document.getElementById('qrScanStop');
+    if (qrScanStop) {
+        qrScanStop.addEventListener('click', stopQrCamera);
+    }
 
     const scanBarcodeBtn = document.getElementById('scanBarcodeBtn');
     if (scanBarcodeBtn) {
@@ -3768,6 +3793,178 @@ function setBarcodeScanStatus(text) {
     if (el) el.textContent = text || '';
 }
 
+let qrScanStream = null;
+let qrScanTimer = null;
+let qrScanDetector = null;
+let qrScanHandled = false;
+
+function setQrScanStatus(text) {
+    const el = document.getElementById('qrScanStatus');
+    if (el) el.textContent = text || '';
+}
+
+function openQrScanModal() {
+    const modal = document.getElementById('qrScanModal');
+    if (!modal) return;
+    qrScanHandled = false;
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+    setQrScanStatus('');
+    startQrCamera();
+    const sideMenu = document.getElementById('sideMenu');
+    const overlay = document.getElementById('overlay');
+    if (sideMenu) sideMenu.classList.remove('active');
+    // QRモーダル表示中はオーバーレイを残す
+    if (overlay) overlay.classList.add('active');
+}
+
+function closeQrScanModal() {
+    stopQrCamera();
+    const modal = document.getElementById('qrScanModal');
+    if (!modal) return;
+    modal.classList.remove('active');
+    modal.setAttribute('aria-hidden', 'true');
+    const overlay = document.getElementById('overlay');
+    if (overlay &&
+        !document.getElementById('passwordModal').classList.contains('active') &&
+        !document.getElementById('historyModal').classList.contains('active') &&
+        !document.getElementById('barcodeScanModal').classList.contains('active') &&
+        !document.getElementById('sideMenu').classList.contains('active')) {
+        overlay.classList.remove('active');
+    }
+}
+
+function extractQrPayloadFromText(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return null;
+
+    // 値札QRのURL（?d=... / ?b=...）
+    try {
+        const url = new URL(text);
+        const d = url.searchParams.get('d');
+        const b = url.searchParams.get('b');
+        if (b) return { type: 'barcode', value: b };
+        if (d) return { type: 'd', value: d };
+    } catch (e) {
+        // URLでない場合は下で処理
+    }
+
+    if (text.indexOf('e1.') === 0) {
+        return { type: 'd', value: text };
+    }
+    if (text.indexOf('d=') === 0) {
+        return { type: 'd', value: text.slice(2) };
+    }
+    // NIMBOTバーコードをQRで読んだ場合
+    if (/^N\d+/i.test(text) || text.indexOf('T1.') === 0) {
+        return { type: 'barcode', value: text };
+    }
+    return null;
+}
+
+function handleScannedQrText(raw) {
+    if (qrScanHandled) return;
+    const extracted = extractQrPayloadFromText(raw);
+    if (!extracted) {
+        setQrScanStatus('値札のQRではありません。もう一度合わせてください');
+        return;
+    }
+
+    qrScanHandled = true;
+    closeQrScanModal();
+
+    if (extracted.type === 'barcode') {
+        const record = decodeNimbotBarcodeValue(extracted.value);
+        if (!record) {
+            qrScanHandled = false;
+            showMessage('バーコードデータが見つかりませんでした', 'error');
+            return;
+        }
+        applyNimbotBarcodeRecord(record);
+        return;
+    }
+
+    const encoded = extracted.value;
+    if (encoded && encoded.indexOf('e1.') === 0) {
+        pendingQrEncrypted = encoded;
+        pendingQrLegacyPayload = null;
+        showQrPasswordPrompt();
+        return;
+    }
+
+    const packed = decodeLabelPayloadLegacy(encoded);
+    const payload = packedToPendingPayload(packed);
+    if (payload && (payload.serialNumber || payload.modelNumber || payload.category ||
+        payload.operation || payload.purchasePrice || payload.batteryCost ||
+        payload.beltCost || payload.desiredPrice)) {
+        pendingQrEncrypted = null;
+        pendingQrLegacyPayload = payload;
+        showQrPasswordPrompt();
+        return;
+    }
+
+    qrScanHandled = false;
+    showMessage('QRコードの内容を読み取れませんでした', 'error');
+}
+
+async function startQrCamera() {
+    stopQrCamera();
+    const video = document.getElementById('qrScanVideo');
+    if (!video) return;
+
+    if (!window.BarcodeDetector) {
+        setQrScanStatus('この端末はカメラ読取未対応です。端末のカメラアプリでQRを開いてください');
+        return;
+    }
+
+    try {
+        qrScanDetector = new BarcodeDetector({ formats: ['qr_code'] });
+        qrScanStream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: {
+                facingMode: { ideal: 'environment' },
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            }
+        });
+        video.srcObject = qrScanStream;
+        await video.play();
+        setQrScanStatus('QRを枠の中央に合わせてください');
+
+        qrScanTimer = setInterval(async function() {
+            if (qrScanHandled || !qrScanDetector || !video || video.readyState < 2) return;
+            try {
+                const codes = await qrScanDetector.detect(video);
+                if (codes && codes.length && codes[0].rawValue) {
+                    handleScannedQrText(codes[0].rawValue);
+                }
+            } catch (e) {
+                // 連続検出中の一時エラーは無視
+            }
+        }, 450);
+    } catch (error) {
+        console.warn('QRカメラ起動失敗', error);
+        setQrScanStatus('カメラを開けませんでした。端末のカメラアプリでQRを開いてください');
+    }
+}
+
+function stopQrCamera() {
+    if (qrScanTimer) {
+        clearInterval(qrScanTimer);
+        qrScanTimer = null;
+    }
+    qrScanDetector = null;
+    const video = document.getElementById('qrScanVideo');
+    if (qrScanStream) {
+        qrScanStream.getTracks().forEach(function(track) { track.stop(); });
+        qrScanStream = null;
+    }
+    if (video) {
+        video.pause();
+        video.srcObject = null;
+    }
+}
+
 function openBarcodeScanModal() {
     const modal = document.getElementById('barcodeScanModal');
     if (!modal) return;
@@ -4009,9 +4206,10 @@ function closeHistoryModal() {
     const overlay = document.getElementById('overlay');
 
     modal.classList.remove('active');
-    // パスワード確認中でなければオーバーレイも閉じる
+    // パスワード確認・読取中でなければオーバーレイも閉じる
     if (!document.getElementById('passwordModal').classList.contains('active') &&
         !document.getElementById('barcodeScanModal').classList.contains('active') &&
+        !(document.getElementById('qrScanModal') && document.getElementById('qrScanModal').classList.contains('active')) &&
         !document.getElementById('sideMenu').classList.contains('active')) {
         overlay.classList.remove('active');
     }
