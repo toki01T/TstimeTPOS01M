@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
     <!-- 更新が端末のキャッシュに阻まれないよう、修正のたびにこの番号を上げる -->
-    <link rel="stylesheet" href="style.css?v=20261201k">
+    <link rel="stylesheet" href="style.css?v=20261201l">
 </head>
 <body>
     <div class="container">
@@ -163,19 +163,35 @@
             </div>
         </div>
 
-        <!-- QR読取モーダル（値札のQR） -->
-        <div class="password-modal" id="qrScanModal" aria-hidden="true">
-            <div class="password-modal-content qr-scan-modal-content">
-                <div class="password-modal-header">
-                    <h3>QR読取</h3>
-                    <button type="button" class="close-history" id="closeQrScan" aria-label="閉じる">×</button>
+        <!-- QR読取画面（値札のQR） -->
+        <div class="qr-scanner" id="qrScanModal" aria-hidden="true">
+            <div class="qr-scanner-panel">
+                <header class="qr-scanner-header">
+                    <div class="qr-scanner-heading">
+                        <p class="qr-scanner-kicker">SCAN</p>
+                        <h3>QR読取</h3>
+                    </div>
+                    <button type="button" class="qr-scanner-close" id="closeQrScan" aria-label="閉じる">×</button>
+                </header>
+
+                <div class="qr-scanner-stage">
+                    <div class="qr-scan-frame">
+                        <video id="qrScanVideo" class="qr-scan-video" playsinline muted></video>
+                        <div class="qr-scan-mask" aria-hidden="true">
+                            <span class="qr-scan-corner tl"></span>
+                            <span class="qr-scan-corner tr"></span>
+                            <span class="qr-scan-corner bl"></span>
+                            <span class="qr-scan-corner br"></span>
+                            <span class="qr-scan-reticle"></span>
+                        </div>
+                    </div>
+                    <p class="qr-scan-lead">値札のQRを中央の枠に合わせてください</p>
+                    <p class="qr-scan-status" id="qrScanStatus"></p>
                 </div>
-                <p class="qr-scan-lead">値札のQRコードを枠内に合わせてください</p>
-                <div class="qr-scan-frame">
-                    <video id="qrScanVideo" class="qr-scan-video" playsinline muted></video>
-                </div>
-                <p class="qr-scan-status" id="qrScanStatus"></p>
-                <button type="button" id="qrScanStop" class="menu-button-secondary">カメラ停止</button>
+
+                <footer class="qr-scanner-footer">
+                    <button type="button" id="qrScanStop" class="qr-scanner-stop">カメラ停止</button>
+                </footer>
             </div>
         </div>
 
@@ -343,7 +359,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <script src="epos-2.27.0.js" onerror="console.warn('ePOS SDK not loaded')"></script>
-    <script src="niimbot.js?v=20261201k"></script>
-    <script src="app.js?v=20261201k"></script>
+    <script src="niimbot.js?v=20261201l"></script>
+    <script src="app.js?v=20261201l"></script>
 </body>
 </html>
