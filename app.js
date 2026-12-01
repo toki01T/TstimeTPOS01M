@@ -209,13 +209,7 @@ function openStoreNameManager(mode) {
     }
 
     renderStoreNameManagerList();
-    modal.classList.add('active');
-    modal.setAttribute('aria-hidden', 'false');
-
-    const sideMenu = document.getElementById('sideMenu');
-    const overlay = document.getElementById('overlay');
-    if (sideMenu) sideMenu.classList.remove('active');
-    if (overlay) overlay.classList.remove('active');
+    openSettingsScreen('storeNameManager');
 }
 
 function closeStoreNameManager() {
@@ -351,10 +345,36 @@ function clearReprintSerial() {
 }
 
 function updateSerialDisplay() {
+    const value = serialForPrint();
     const display = document.getElementById('currentSerial');
-    if (display) {
-        display.textContent = serialForPrint();
+    if (display) display.textContent = value;
+    const detail = document.getElementById('currentSerialDetail');
+    if (detail) detail.textContent = value;
+}
+
+function closeSideMenuOnly() {
+    const sideMenu = document.getElementById('sideMenu');
+    const overlay = document.getElementById('overlay');
+    if (sideMenu) sideMenu.classList.remove('active');
+    if (overlay &&
+        !document.getElementById('passwordModal').classList.contains('active')) {
+        overlay.classList.remove('active');
     }
+}
+
+function openSettingsScreen(id) {
+    closeSideMenuOnly();
+    const screen = document.getElementById(id);
+    if (!screen) return;
+    screen.classList.add('active');
+    screen.setAttribute('aria-hidden', 'false');
+}
+
+function closeSettingsScreen(id) {
+    const screen = document.getElementById(id);
+    if (!screen) return;
+    screen.classList.remove('active');
+    screen.setAttribute('aria-hidden', 'true');
 }
 
 // 通常の印字は連番を1進める。読み取り再印字は元の連番へ戻す。
@@ -620,6 +640,46 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('showHistory').addEventListener('click', function() {
         showHistoryModal();
     });
+
+    const openPrinterSettingsBtn = document.getElementById('openPrinterSettings');
+    if (openPrinterSettingsBtn) {
+        openPrinterSettingsBtn.addEventListener('click', function() {
+            openSettingsScreen('printerSettings');
+        });
+    }
+    const closePrinterSettingsBtn = document.getElementById('closePrinterSettings');
+    if (closePrinterSettingsBtn) {
+        closePrinterSettingsBtn.addEventListener('click', function() {
+            closeSettingsScreen('printerSettings');
+        });
+    }
+
+    const openSerialSettingsBtn = document.getElementById('openSerialSettings');
+    if (openSerialSettingsBtn) {
+        openSerialSettingsBtn.addEventListener('click', function() {
+            updateSerialDisplay();
+            openSettingsScreen('serialSettings');
+        });
+    }
+    const closeSerialSettingsBtn = document.getElementById('closeSerialSettings');
+    if (closeSerialSettingsBtn) {
+        closeSerialSettingsBtn.addEventListener('click', function() {
+            closeSettingsScreen('serialSettings');
+        });
+    }
+
+    const openReturnSettingsBtn = document.getElementById('openReturnSettings');
+    if (openReturnSettingsBtn) {
+        openReturnSettingsBtn.addEventListener('click', function() {
+            openSettingsScreen('returnSettings');
+        });
+    }
+    const closeReturnSettingsBtn = document.getElementById('closeReturnSettings');
+    if (closeReturnSettingsBtn) {
+        closeReturnSettingsBtn.addEventListener('click', function() {
+            closeSettingsScreen('returnSettings');
+        });
+    }
 
     const scanQrBtn = document.getElementById('scanQrBtn');
     if (scanQrBtn) {
@@ -4486,26 +4546,16 @@ function stopQrCamera() {
 }
 
 function openBarcodeScanModal() {
-    const modal = document.getElementById('barcodeScanModal');
-    if (!modal) return;
-    modal.classList.add('active');
-    modal.setAttribute('aria-hidden', 'false');
     const input = document.getElementById('barcodeScanInput');
     if (input) input.value = '';
     setBarcodeScanStatus('');
+    openSettingsScreen('barcodeScanModal');
     startBarcodeCamera();
-    const sideMenu = document.getElementById('sideMenu');
-    const overlay = document.getElementById('overlay');
-    if (sideMenu) sideMenu.classList.remove('active');
-    if (overlay) overlay.classList.remove('active');
 }
 
 function closeBarcodeScanModal() {
     stopBarcodeCamera();
-    const modal = document.getElementById('barcodeScanModal');
-    if (!modal) return;
-    modal.classList.remove('active');
-    modal.setAttribute('aria-hidden', 'true');
+    closeSettingsScreen('barcodeScanModal');
 }
 
 function submitBarcodeScanInput() {
@@ -4597,18 +4647,13 @@ function deleteHistoryItem(index) {
     }
 }
 
-// 履歴モーダルを表示
+// 履歴を全画面表示
 function showHistoryModal() {
     const modal = document.getElementById('historyModal');
-    const overlay = document.getElementById('overlay');
     const historyList = document.getElementById('historyList');
+    if (!modal || !historyList) return;
 
-    // サイドメニューを閉じる
-    document.getElementById('sideMenu').classList.remove('active');
-
-    // モーダルを即座に表示（反応速度向上）
-    modal.classList.add('active');
-    overlay.classList.add('active');
+    openSettingsScreen('historyModal');
 
     // イベント委譲は一度だけ設定する（毎回付けると確認ダイアログが重なる）
     setupHistoryEventDelegation(historyList);
@@ -4720,19 +4765,9 @@ function setupHistoryEventDelegation(historyList) {
     });
 }
 
-// 履歴モーダルを閉じる
+// 履歴画面を閉じる
 function closeHistoryModal() {
-    const modal = document.getElementById('historyModal');
-    const overlay = document.getElementById('overlay');
-
-    modal.classList.remove('active');
-    // パスワード確認・読取中でなければオーバーレイも閉じる
-    if (!document.getElementById('passwordModal').classList.contains('active') &&
-        !document.getElementById('barcodeScanModal').classList.contains('active') &&
-        !(document.getElementById('qrScanModal') && document.getElementById('qrScanModal').classList.contains('active')) &&
-        !document.getElementById('sideMenu').classList.contains('active')) {
-        overlay.classList.remove('active');
-    }
+    closeSettingsScreen('historyModal');
 }
 
 // 履歴からフォームに読み込む

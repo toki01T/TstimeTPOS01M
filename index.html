@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
     <!-- 更新が端末のキャッシュに阻まれないよう、修正のたびにこの番号を上げる -->
-    <link rel="stylesheet" href="style.css?v=20261201p">
+    <link rel="stylesheet" href="style.css?v=20261201q">
 </head>
 <body>
     <div class="container">
@@ -32,109 +32,108 @@
             </div>
         </header>
 
-        <!-- サイドメニュー -->
+        <!-- サイドメニュー（全画面設定への入口） -->
         <div class="side-menu" id="sideMenu">
             <div class="side-menu-header">
                 <h3>メニュー</h3>
                 <button class="close-menu" id="closeMenu">×</button>
             </div>
             <div class="side-menu-content">
-                <!-- プリンター選択 -->
-                <div class="menu-item">
-                    <label class="printer-select-label">プリンター選択:</label>
+                <div class="menu-grid">
+                    <button type="button" class="menu-grid-btn" id="openPrinterSettings">
+                        <span class="menu-grid-title">プリンター</span>
+                        <span class="menu-grid-sub">選択設定</span>
+                    </button>
+                    <button type="button" class="menu-grid-btn" id="openSerialSettings">
+                        <span class="menu-grid-title">連番設定</span>
+                        <span class="menu-grid-sub">現在 <span id="currentSerial">1</span></span>
+                    </button>
+                    <button type="button" class="menu-grid-btn" id="showHistory">
+                        <span class="menu-grid-title">履歴表示</span>
+                        <span class="menu-grid-sub">印刷履歴</span>
+                    </button>
+                    <button type="button" class="menu-grid-btn" id="openStoreNameManager">
+                        <span class="menu-grid-title">店舗名登録</span>
+                        <span class="menu-grid-sub">一覧管理</span>
+                    </button>
+                    <button type="button" class="menu-grid-btn" id="scanBarcodeBtn">
+                        <span class="menu-grid-title">バーコード</span>
+                        <span class="menu-grid-sub">読み取り</span>
+                    </button>
+                    <button type="button" class="menu-grid-btn" id="openReturnSettings">
+                        <span class="menu-grid-title">戻り先を</span>
+                        <span class="menu-grid-sub">テスト</span>
+                    </button>
+                </div>
+                <p class="menu-info menu-version-line">バージョン: <span id="appVersion">-</span></p>
+            </div>
+        </div>
+        <div class="overlay" id="overlay"></div>
+
+        <!-- プリンター選択（全画面） -->
+        <div class="settings-screen" id="printerSettings" aria-hidden="true">
+            <div class="settings-screen-panel">
+                <div class="settings-screen-header">
+                    <h3>プリンター選択設定</h3>
+                    <button type="button" class="close-history" id="closePrinterSettings" aria-label="閉じる">×</button>
+                </div>
+                <div class="settings-screen-body">
                     <div class="printer-toggle">
-                        <button class="printer-option active" id="printAssistOption" data-printer="printassist">
-                            TM Print Assistant
-                        </button>
-                        <button class="printer-option" id="tmAssistantOption" data-printer="tmassistant">
-                            TM Assistant
-                        </button>
-                        <button class="printer-option" id="mpB20Option" data-printer="mpb20">
-                            MP-B20
-                        </button>
-                        <button class="printer-option" id="smS210iOption" data-printer="sms210i">
-                            SM-S210i
-                        </button>
-                        <button class="printer-option" id="nimbotB1Option" data-printer="nimbotb1">
-                            NIMBOT B1
-                        </button>
+                        <button class="printer-option active" id="printAssistOption" data-printer="printassist">TM Print Assistant</button>
+                        <button class="printer-option" id="tmAssistantOption" data-printer="tmassistant">TM Assistant</button>
+                        <button class="printer-option" id="mpB20Option" data-printer="mpb20">MP-B20</button>
+                        <button class="printer-option" id="smS210iOption" data-printer="sms210i">SM-S210i</button>
+                        <button class="printer-option" id="nimbotB1Option" data-printer="nimbotb1">NIMBOT B1</button>
                     </div>
                     <p class="printer-info" id="printerInfo">現在: TM Print Assistant</p>
                     <div class="nimbot-paper-mode" id="nimbotPaperMode" hidden>
                         <p class="menu-info">NIMBOT用紙モード（試作）:</p>
                         <div class="printer-toggle nimbot-paper-toggle">
-                            <button type="button" class="printer-option active" id="nimbotPaperLabel" data-nimbot-paper="label">
-                                ラベル 50×30
-                            </button>
-                            <button type="button" class="printer-option" id="nimbotPaperContinuous" data-nimbot-paper="continuous">
-                                58mm連続紙
-                            </button>
+                            <button type="button" class="printer-option active" id="nimbotPaperLabel" data-nimbot-paper="label">ラベル 50×30</button>
+                            <button type="button" class="printer-option" id="nimbotPaperContinuous" data-nimbot-paper="continuous">58mm連続紙</button>
                         </div>
                         <p class="menu-info menu-info-sub">連続紙は印字幅約48mm・用紙種別「連続紙」で送ります。紙送りは実機次第です。</p>
                     </div>
                 </div>
-                
-                <div class="menu-divider"></div>
-                
-                <div class="menu-item">
-                    <label for="menuSerialNumber">連番設定:</label>
+            </div>
+        </div>
+
+        <!-- 連番設定（全画面） -->
+        <div class="settings-screen" id="serialSettings" aria-hidden="true">
+            <div class="settings-screen-panel">
+                <div class="settings-screen-header">
+                    <h3>連番設定</h3>
+                    <button type="button" class="close-history" id="closeSerialSettings" aria-label="閉じる">×</button>
+                </div>
+                <div class="settings-screen-body">
+                    <p class="menu-info">現在の連番: <span id="currentSerialDetail">1</span></p>
+                    <label for="menuSerialNumber">新しい連番</label>
                     <input type="number" id="menuSerialNumber" placeholder="連番を入力">
-                    <button id="setSerialNumber" class="menu-button">設定</button>
-                </div>
-                <div class="menu-item">
-                    <button id="resetSerialNumber" class="menu-button-secondary">連番をリセット</button>
-                </div>
-                <div class="menu-item">
-                    <p class="menu-info">現在の連番: <span id="currentSerial">1</span></p>
-                </div>
-                <div class="menu-item">
-                    <button id="showHistory" class="menu-button">履歴を表示</button>
-                </div>
-
-                <div class="menu-divider"></div>
-
-                <div class="menu-item">
-                    <button type="button" id="openStoreNameManager" class="menu-button">店舗名登録</button>
-                    <p class="menu-info menu-info-sub">パスワード後に全画面で一覧表示します</p>
-                </div>
-
-                <div class="menu-item">
-                    <button id="scanBarcodeBtn" class="menu-button">バーコード読取</button>
-                    <p class="menu-info menu-info-sub">NIMBOT値札のバーコードから内容を復元します</p>
-                </div>
-                <div class="menu-item">
-                    <button id="testReturn" class="menu-button-secondary">戻り先をテスト</button>
-                    <p class="menu-info menu-info-sub" id="returnHint">印刷後の戻り方は端末により異なります</p>
-                </div>
-                <div class="menu-item">
-                    <p class="menu-info">バージョン: <span id="appVersion">-</span></p>
-                    <p class="menu-info menu-info-sub">印刷後の戻り先: <span id="returnTarget">-</span></p>
+                    <button type="button" id="setSerialNumber" class="menu-button">設定</button>
+                    <button type="button" id="resetSerialNumber" class="menu-button-secondary">連番をリセット</button>
                 </div>
             </div>
         </div>
-        <div class="overlay" id="overlay"></div>
 
-        <!-- 履歴表示モーダル -->
-        <div class="history-modal" id="historyModal">
-            <div class="history-modal-content">
-                <div class="history-modal-header">
+        <!-- 履歴表示（全画面） -->
+        <div class="settings-screen history-screen" id="historyModal" aria-hidden="true">
+            <div class="settings-screen-panel">
+                <div class="settings-screen-header">
                     <h3>印刷履歴</h3>
-                    <button class="close-history" id="closeHistory">×</button>
+                    <button type="button" class="close-history" id="closeHistory" aria-label="閉じる">×</button>
                 </div>
-                <div class="history-list" id="historyList">
-                    <!-- 履歴がここに動的に追加されます -->
-                </div>
+                <div class="settings-screen-body history-list" id="historyList"></div>
             </div>
         </div>
 
         <!-- 店舗名一覧（全画面） -->
-        <div class="store-manager" id="storeNameManager" aria-hidden="true">
-            <div class="store-manager-panel">
-                <div class="store-manager-header">
+        <div class="settings-screen store-manager" id="storeNameManager" aria-hidden="true">
+            <div class="settings-screen-panel store-manager-panel">
+                <div class="settings-screen-header store-manager-header">
                     <h3 id="storeNameManagerTitle">店舗名一覧</h3>
                     <button type="button" class="close-history" id="closeStoreNameManager" aria-label="閉じる">×</button>
                 </div>
-                <div class="store-manager-body">
+                <div class="settings-screen-body store-manager-body">
                     <div class="store-manager-register">
                         <label for="managerStoreNameInput">新規登録（改行可）</label>
                         <textarea id="managerStoreNameInput" rows="3" maxlength="80"></textarea>
@@ -146,20 +145,38 @@
             </div>
         </div>
 
-        <!-- バーコード読取モーダル（NIMBOT） -->
-        <div class="password-modal" id="barcodeScanModal" aria-hidden="true">
-            <div class="password-modal-content">
-                <div class="password-modal-header">
-                    <h3>バーコード読取</h3>
+        <!-- バーコード読取（全画面） -->
+        <div class="settings-screen" id="barcodeScanModal" aria-hidden="true">
+            <div class="settings-screen-panel">
+                <div class="settings-screen-header">
+                    <h3>バーコード読み取り</h3>
                     <button type="button" class="close-history" id="closeBarcodeScan" aria-label="閉じる">×</button>
                 </div>
-                <p class="menu-info menu-info-sub" style="margin: 0 0 12px;">カメラで読み取るか、番号を入力してください。</p>
-                <video id="barcodeScanVideo" class="barcode-scan-video" playsinline muted></video>
-                <canvas id="barcodeScanCanvas" hidden></canvas>
-                <input type="text" id="barcodeScanInput" placeholder="バーコード番号" autocomplete="off" inputmode="text">
-                <button type="button" id="barcodeScanSubmit" class="menu-button">読み込む</button>
-                <button type="button" id="barcodeScanStop" class="menu-button-secondary">カメラ停止</button>
-                <p class="menu-info menu-info-sub" id="barcodeScanStatus"></p>
+                <div class="settings-screen-body">
+                    <p class="menu-info menu-info-sub">カメラで読み取るか、番号を入力してください。</p>
+                    <video id="barcodeScanVideo" class="barcode-scan-video" playsinline muted></video>
+                    <canvas id="barcodeScanCanvas" hidden></canvas>
+                    <input type="text" id="barcodeScanInput" placeholder="バーコード番号" autocomplete="off" inputmode="text">
+                    <button type="button" id="barcodeScanSubmit" class="menu-button">読み込む</button>
+                    <button type="button" id="barcodeScanStop" class="menu-button-secondary">カメラ停止</button>
+                    <p class="menu-info menu-info-sub" id="barcodeScanStatus"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 戻り先テスト（全画面） -->
+        <div class="settings-screen" id="returnSettings" aria-hidden="true">
+            <div class="settings-screen-panel">
+                <div class="settings-screen-header">
+                    <h3>戻り先をテスト</h3>
+                    <button type="button" class="close-history" id="closeReturnSettings" aria-label="閉じる">×</button>
+                </div>
+                <div class="settings-screen-body">
+                    <p class="menu-info menu-info-sub" id="returnHint">印刷後の戻り方は端末により異なります</p>
+                    <p class="menu-info">印刷後の戻り先:</p>
+                    <p class="menu-info menu-info-sub" id="returnTarget">-</p>
+                    <button type="button" id="testReturn" class="menu-button">戻り先をテスト</button>
+                </div>
             </div>
         </div>
 
@@ -357,7 +374,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <script src="epos-2.27.0.js" onerror="console.warn('ePOS SDK not loaded')"></script>
-    <script src="niimbot.js?v=20261201p"></script>
-    <script src="app.js?v=20261201p"></script>
+    <script src="niimbot.js?v=20261201q"></script>
+    <script src="app.js?v=20261201q"></script>
 </body>
 </html>

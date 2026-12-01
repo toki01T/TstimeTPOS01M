@@ -435,6 +435,7 @@ body {
     background: rgba(239, 246, 255, 0.95);
 }
 
+.settings-screen,
 .store-manager {
     position: fixed;
     inset: 0;
@@ -443,10 +444,12 @@ body {
     background: #0f172a;
 }
 
+.settings-screen.active,
 .store-manager.active {
     display: block;
 }
 
+.settings-screen-panel,
 .store-manager-panel {
     display: flex;
     flex-direction: column;
@@ -455,6 +458,7 @@ body {
     background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
 }
 
+.settings-screen-header,
 .store-manager-header {
     display: flex;
     align-items: center;
@@ -465,15 +469,85 @@ body {
     background: rgba(255, 255, 255, 0.92);
 }
 
+.settings-screen-header h3,
 .store-manager-header h3 {
     margin: 0;
     font-size: 1.25rem;
 }
 
+.settings-screen-body,
 .store-manager-body {
     flex: 1;
     overflow: auto;
     padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+}
+
+.settings-screen-body > label {
+    display: block;
+    margin: 14px 0 8px;
+    font-weight: 700;
+}
+
+.settings-screen-body > input[type="number"],
+.settings-screen-body > input[type="text"] {
+    width: 100%;
+    margin-bottom: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    font: inherit;
+}
+
+.settings-screen-body > .menu-button,
+.settings-screen-body > .menu-button-secondary {
+    margin-bottom: 10px;
+}
+
+.menu-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.menu-grid-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 6px;
+    min-height: 96px;
+    padding: 16px 14px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.96);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 10px 22px rgba(15, 23, 42, 0.06);
+}
+
+.menu-grid-btn:hover {
+    transform: translateY(-1px);
+    border-color: rgba(37, 99, 235, 0.28);
+}
+
+.menu-grid-title {
+    color: var(--accent);
+    font-size: 1.05rem;
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.menu-grid-sub {
+    color: var(--text-soft);
+    font-size: 0.84rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.menu-version-line {
+    margin-top: 18px;
 }
 
 .store-manager-register {
@@ -982,10 +1056,6 @@ body {
     object-fit: cover;
 }
 
-#barcodeScanModal .password-modal-content {
-    max-width: 420px;
-}
-
 #barcodeScanModal input[type="text"] {
     width: 100%;
     margin: 0 0 10px;
@@ -994,6 +1064,12 @@ body {
     border: 1px solid #cbd5e1;
     font-size: 1rem;
     box-sizing: border-box;
+}
+
+#barcodeScanModal .barcode-scan-video {
+    width: 100%;
+    max-height: min(48vh, 360px);
+    border-radius: 16px;
 }
 
 .side-menu {
