@@ -28,6 +28,63 @@ function saveSerialNumber(number) {
     console.log('連番を保存しました:', number);
 }
 
+function loadStoreName() {
+    try {
+        return localStorage.getItem('storeName') || '';
+    } catch (error) {
+        return '';
+    }
+}
+
+function saveStoreName(value) {
+    try {
+        localStorage.setItem('storeName', String(value || ''));
+    } catch (error) {
+        console.warn('店舗名の保存に失敗しました', error);
+    }
+}
+
+function loadCirclePrice() {
+    try {
+        return localStorage.getItem('circlePrice') === '1';
+    } catch (error) {
+        return false;
+    }
+}
+
+function saveCirclePrice(enabled) {
+    try {
+        localStorage.setItem('circlePrice', enabled ? '1' : '0');
+    } catch (error) {
+        console.warn('金額○設定の保存に失敗しました', error);
+    }
+}
+
+function getCirclePriceEnabled() {
+    const el = document.getElementById('circlePrice');
+    return !!(el && el.checked);
+}
+
+function getStoreNameValue() {
+    const el = document.getElementById('storeName');
+    return el ? String(el.value || '').trim() : '';
+}
+
+function buildStoreNameLines(storeName) {
+    const raw = String(storeName || '').trim();
+    if (!raw) return [];
+
+    const lines = [];
+    raw.split(/\n+/).forEach(function(part) {
+        const text = String(part || '').trim();
+        if (!text) return;
+        splitTextByWidth(text, PRINT_LINE_UNITS).forEach(function(line) {
+            if (line) lines.push(line);
+        });
+    });
+    return lines;
+}
+
 function loadSerialNumber() {
     const saved = localStorage.getItem('serialNumber');
     return saved ? parseInt(saved) : 1;
@@ -482,6 +539,31 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     });
+
+    const storeNameField = document.getElementById('storeName');
+    if (storeNameField) {
+        storeNameField.value = loadStoreName();
+        storeNameField.addEventListener('input', function() {
+            saveStoreName(this.value);
+            autoGrowTextarea(this);
+            updatePreview();
+        });
+        autoGrowTextarea(storeNameField);
+    }
+
+    const circlePriceField = document.getElementById('circlePrice');
+    if (circlePriceField) {
+        circlePriceField.checked = loadCirclePrice();
+        circlePriceField.addEventListener('change', function() {
+            saveCirclePrice(this.checked);
+            updatePreview();
+        });
+    }
+
+    const printNoticeField = document.getElementById('printNotice');
+    if (printNoticeField) {
+        printNoticeField.addEventListener('change', updatePreview);
+    }
     
     // ボタンイベント
     document.getElementById('printBtn').addEventListener('click', printLabel);
@@ -673,6 +755,8 @@ function setupBottomButtonReveal() {
 function buildLabelPrintData(serialNumber, modelNumber, category, operation, purchasePrice, batteryCost, beltCost, desiredPrice) {
     const now = new Date();
     const printNotice = document.getElementById('printNotice').checked;
+    const circlePrice = getCirclePriceEnabled();
+    const storeNameLines = buildStoreNameLines(getStoreNameValue());
     // 型番は入力された表記のまま印字する。
     // 英数字を全角にすると1文字ずつ全角の枠に収まって字間が空き、
     // 日本語の行から浮いてしまう
@@ -694,6 +778,7 @@ function buildLabelPrintData(serialNumber, modelNumber, category, operation, pur
         operationLines: operationLines,
         priceLines: priceLines,
         desiredLine: formatPriceFullWidth(desiredPrice) + '円',
+        circlePrice: circlePrice,
         printNotice: printNotice,
         noticeLines: printNotice ? [
             '大幅に金額が離れている場合は',
@@ -701,6 +786,7 @@ function buildLabelPrintData(serialNumber, modelNumber, category, operation, pur
             'ご了承下さい。'
         ] : [],
         dateString: formatDateJPFullWidth(now),
+        storeNameLines: storeNameLines,
         qrcodeNumber: buildQrcodeNumberFullWidth(now, serialNumber),
         dataURL: generateDataURL(modelNumber, category, operation, purchasePrice, batteryCost, beltCost, desiredPrice, serialNumber)
     };
@@ -1215,6 +1301,8 @@ function buildNimbotAutoprintPageUrl(serialNumber, modelNumber, category, operat
     params.set('price3', String(beltCost || ''));
     params.set('price4', String(desiredPrice || ''));
     params.set('notice', document.getElementById('printNotice') && document.getElementById('printNotice').checked ? '1' : '0');
+    params.set('circle', getCirclePriceEnabled() ? '1' : '0');
+    params.set('store', getStoreNameValue());
     // Bluefy印字後の戻り先（Safari / ホーム画面アプリ）
     params.set('back', getHttpsAppUrl());
     params.set('paper', loadNimbotPaperMode());
@@ -1234,6 +1322,8 @@ function fillFormFromNimbotAutoprintParams(params) {
     const batteryEl = document.getElementById('batteryCost');
     const beltEl = document.getElementById('beltCost');
     const noticeEl = document.getElementById('printNotice');
+    const circleEl = document.getElementById('circlePrice');
+    const storeEl = document.getElementById('storeName');
 
     if (modelEl) modelEl.value = params.get('model') || '';
     if (desiredEl) desiredEl.value = params.get('price4') || '';
@@ -1241,6 +1331,15 @@ function fillFormFromNimbotAutoprintParams(params) {
     if (batteryEl) batteryEl.value = params.get('price2') || '';
     if (beltEl) beltEl.value = params.get('price3') || '';
     if (noticeEl) noticeEl.checked = params.get('notice') === '1';
+    if (circleEl && params.has('circle')) {
+        circleEl.checked = params.get('circle') === '1';
+        saveCirclePrice(circleEl.checked);
+    }
+    if (storeEl && params.has('store')) {
+        storeEl.value = params.get('store') || '';
+        saveStoreName(storeEl.value);
+        if (typeof autoGrowTextarea === 'function') autoGrowTextarea(storeEl);
+    }
 
     const serialRaw = params.get('serial');
     const serialNum = serialRaw === null ? null : Number(serialRaw);
@@ -2171,6 +2270,40 @@ function reduceBandToDots(bandCtx, supersample, sourceTop, widthPx, height, outp
     }
 }
 
+// 金額を○（楕円）で囲む。用紙幅を超えないよう文字サイズを先に合わせる
+function drawCircledPriceLine(ctx, text, centerX, y, maxWidth, fontFamily, size, weight) {
+    let fontSize = size;
+    applyMpb20Font(ctx, fontFamily, fontSize, weight);
+    while (fontSize > 12 && ctx.measureText(text).width > maxWidth * 0.82) {
+        fontSize -= 1;
+        applyMpb20Font(ctx, fontFamily, fontSize, weight);
+    }
+
+    const textWidth = ctx.measureText(text).width;
+    const padX = Math.max(12, fontSize * 0.28);
+    const padY = Math.max(8, fontSize * 0.22);
+    const radiusX = Math.min(maxWidth / 2 - 2, textWidth / 2 + padX);
+    const radiusY = fontSize / 2 + padY;
+    const cx = Math.round(centerX);
+    const cy = Math.round(y + fontSize / 2);
+
+    ctx.save();
+    ctx.strokeStyle = '#000000';
+    ctx.fillStyle = '#000000';
+    ctx.lineWidth = Math.max(2, fontSize * 0.06);
+    ctx.beginPath();
+    if (typeof ctx.ellipse === 'function') {
+        ctx.ellipse(cx, cy, radiusX, radiusY, 0, 0, Math.PI * 2);
+    } else {
+        // 古いWebView向け: 円弧近似
+        ctx.arc(cx, cy, Math.min(radiusX, radiusY), 0, Math.PI * 2);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    drawStablePrintLine(ctx, text, centerX, y, maxWidth, fontFamily, fontSize, weight);
+}
+
 // 印字幅を超える行はフォントを縮めて必ず収める
 function drawFittedLine(ctx, text, centerX, y, maxWidth, fontFamily, size, weight) {
     // 細い画線・濁点が二値化で欠けて掠れないよう、安定描画を使う
@@ -2282,6 +2415,11 @@ async function renderThermalLabelCanvas(labelData, options) {
         footer: { size: 24, weight: 'normal', line: 30 }
     };
 
+    const storeNameLines = labelData.storeNameLines || [];
+    const circlePrice = !!labelData.circlePrice;
+    // ○で囲むとき上下に余白が必要
+    const desiredBlockPx = circlePrice ? (fonts.desired.line + 28) : fonts.desired.line;
+
     let yEstimate = paddingTop + fonts.header.line + blockGapPx;
     if (labelData.category) yEstimate += fonts.body.line + blockGapPx;
     yEstimate += labelData.modelLines.length * fonts.body.line + 14;
@@ -2289,12 +2427,16 @@ async function renderThermalLabelCanvas(labelData, options) {
     if (labelData.operationLines.length) yEstimate += 14;
     yEstimate += labelData.priceLines.length * fonts.price.line;
     if (labelData.priceLines.length) yEstimate += 14;
-    yEstimate += fonts.desired.line;
+    yEstimate += desiredBlockPx;
     if (labelData.printNotice) yEstimate += labelData.noticeLines.length * fonts.notice.line + 14;
-    // 日付の下に2mm空けてから点線、その後QR
+    // 日付の下に店舗名、その後2mm空けてから点線、QR
     const dateToDotGapPx = 2 * pxPerMm;
     const dottedBlockPx = 12;
-    yEstimate += fonts.footer.line + dateToDotGapPx + dottedBlockPx + qrSize + 10 + fonts.footer.line + paddingBottom;
+    yEstimate += fonts.footer.line;
+    if (storeNameLines.length) {
+        yEstimate += 10 + storeNameLines.length * fonts.footer.line;
+    }
+    yEstimate += dateToDotGapPx + dottedBlockPx + qrSize + 10 + fonts.footer.line + paddingBottom;
 
     const finalHeight = Math.ceil(yEstimate);
 
@@ -2343,8 +2485,24 @@ async function renderThermalLabelCanvas(labelData, options) {
             y += 14;
         }
 
-        drawFittedLine(ctx, labelData.desiredLine, centerX, y, contentWidthPx, fontFamily, fonts.desired.size, fonts.desired.weight);
-        y += fonts.desired.line;
+        if (circlePrice) {
+            // ○の上下が隣の行に食い込まないよう少し下げてから描く
+            y += 12;
+            drawCircledPriceLine(
+                ctx,
+                labelData.desiredLine,
+                centerX,
+                y,
+                contentWidthPx,
+                fontFamily,
+                fonts.desired.size,
+                fonts.desired.weight
+            );
+            y += fonts.desired.line + 16;
+        } else {
+            drawFittedLine(ctx, labelData.desiredLine, centerX, y, contentWidthPx, fontFamily, fonts.desired.size, fonts.desired.weight);
+            y += fonts.desired.line;
+        }
 
         if (labelData.printNotice) {
             labelData.noticeLines.forEach(function(line) {
@@ -2378,7 +2536,25 @@ async function renderThermalLabelCanvas(labelData, options) {
         );
         y += fonts.footer.line;
 
-        // 日付と点線の間に2mm空ける
+        // 店舗名は日付の下。長い場合は幅で折り返して用紙内に収める
+        if (storeNameLines.length) {
+            y += 10;
+            storeNameLines.forEach(function(line) {
+                drawFittedLine(
+                    ctx,
+                    line,
+                    centerX,
+                    Math.round(y),
+                    contentWidthPx,
+                    MPB20_FONT_REGULAR_FAMILY,
+                    fonts.footer.size,
+                    fonts.footer.weight
+                );
+                y += fonts.footer.line;
+            });
+        }
+
+        // 日付（と店舗名）と点線の間に2mm空ける
         y += dateToDotGapPx;
         drawDottedSeparator(ctx, centerX, y, contentWidthPx);
         y += dottedBlockPx;
@@ -3043,9 +3219,9 @@ function clearForm() {
     document.getElementById('batteryCost').value = '';
     document.getElementById('beltCost').value = '';
     document.getElementById('desiredPrice').value = '';
-    // 連番はクリアしない
+    // 連番・店舗名・金額○は店舗設定として残す
     updatePreview();
-    showMessage('フォームをクリアしました（連番は維持されます）', 'success');
+    showMessage('フォームをクリアしました（連番・店舗名は維持されます）', 'success');
 }
 
 // メッセージ表示関数
@@ -3489,6 +3665,8 @@ function saveToHistory(serialNumber, modelNumber, category, operation, purchaseP
             batteryCost: batteryCost || '',
             beltCost: beltCost || '',
             desiredPrice: desiredPrice,
+            storeName: getStoreNameValue(),
+            circlePrice: getCirclePriceEnabled(),
             printer: extra.printer || loadPrinterSelection(),
             barcodeId: extra.barcodeId || '',
             barcodeValue: extra.barcodeValue || ''
@@ -3693,7 +3871,8 @@ function renderHistoryList(historyList) {
                 ${item.category ? `<div class="history-category">${item.category}</div>` : ''}
                 <div class="history-model">${item.modelNumber}</div>
                 ${item.operation ? `<div class="history-operation">${item.operation}</div>` : ''}
-                <div class="history-price">¥${Number(item.desiredPrice).toLocaleString()}</div>
+                <div class="history-price">¥${Number(item.desiredPrice).toLocaleString()}${item.circlePrice ? ' ○' : ''}</div>
+                ${item.storeName ? `<div class="history-store">${item.storeName}</div>` : ''}
             </div>
         `;
 
@@ -3784,6 +3963,19 @@ function loadFromHistory(item) {
     document.getElementById('batteryCost').value = item.batteryCost || '';
     document.getElementById('beltCost').value = item.beltCost || '';
     document.getElementById('desiredPrice').value = item.desiredPrice;
+
+    const storeNameField = document.getElementById('storeName');
+    if (storeNameField && item.storeName != null) {
+        storeNameField.value = item.storeName || '';
+        saveStoreName(storeNameField.value);
+        autoGrowTextarea(storeNameField);
+    }
+
+    const circlePriceField = document.getElementById('circlePrice');
+    if (circlePriceField && item.circlePrice != null) {
+        circlePriceField.checked = !!item.circlePrice;
+        saveCirclePrice(circlePriceField.checked);
+    }
 
     // 履歴の連番で再印字する。次に使う連番は印字後に戻す
     if (item.serialNumber !== undefined && item.serialNumber !== null && item.serialNumber !== '') {
