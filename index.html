@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
     <!-- 更新が端末のキャッシュに阻まれないよう、修正のたびにこの番号を上げる -->
-    <link rel="stylesheet" href="style.css?v=20261201c">
+    <link rel="stylesheet" href="style.css?v=20261201d">
 </head>
 <body>
     <div class="container">
@@ -244,11 +244,6 @@
                     </div>
                 </div>
 
-                <div class="form-group form-group-wide store-name-group">
-                    <label for="storeName">店舗名</label>
-                    <textarea id="storeName" rows="2" maxlength="60"></textarea>
-                </div>
-
                 <div class="toggle-stack">
                     <div class="form-group toggle-group">
                         <label class="toggle-label">
@@ -258,6 +253,11 @@
                                 <span class="toggle-slider"></span>
                             </div>
                         </label>
+                    </div>
+
+                    <div class="form-group form-group-wide store-name-group" id="storeNameGroup" hidden>
+                        <label for="storeName">店舗名</label>
+                        <textarea id="storeName" rows="2" maxlength="60"></textarea>
                     </div>
 
                     <div class="form-group toggle-group">
@@ -291,7 +291,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <script src="epos-2.27.0.js" onerror="console.warn('ePOS SDK not loaded')"></script>
-    <script src="niimbot.js?v=20261201c"></script>
-    <script src="app.js?v=20261201c"></script>
+    <script src="niimbot.js?v=20261201d"></script>
+    <script src="app.js?v=20261201d"></script>
 </body>
 </html>

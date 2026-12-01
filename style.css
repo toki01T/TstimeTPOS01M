@@ -328,12 +328,16 @@ body {
 }
 
 .store-name-group {
-    margin-top: 22px;
+    margin-top: 0;
 }
 
 .store-name-group textarea {
     min-height: 64px;
     resize: vertical;
+}
+
+.store-name-group[hidden] {
+    display: none !important;
 }
 
 .toggle-stack {

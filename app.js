@@ -66,8 +66,22 @@ function getCirclePriceEnabled() {
 }
 
 function getStoreNameValue() {
+    // 金額に○がONのときだけ店舗名を使う
+    if (!getCirclePriceEnabled()) return '';
     const el = document.getElementById('storeName');
     return el ? String(el.value || '').trim() : '';
+}
+
+function syncStoreNameVisibility() {
+    const group = document.getElementById('storeNameGroup');
+    const circle = document.getElementById('circlePrice');
+    if (!group || !circle) return;
+    if (circle.checked) {
+        group.hidden = false;
+        autoGrowTextarea(document.getElementById('storeName'));
+    } else {
+        group.hidden = true;
+    }
 }
 
 function buildStoreNameLines(storeName) {
@@ -559,7 +573,6 @@ document.addEventListener('DOMContentLoaded', function() {
             autoGrowTextarea(this);
             updatePreview();
         });
-        autoGrowTextarea(storeNameField);
     }
 
     const circlePriceField = document.getElementById('circlePrice');
@@ -567,9 +580,11 @@ document.addEventListener('DOMContentLoaded', function() {
         circlePriceField.checked = loadCirclePrice();
         circlePriceField.addEventListener('change', function() {
             saveCirclePrice(this.checked);
+            syncStoreNameVisibility();
             updatePreview();
         });
     }
+    syncStoreNameVisibility();
 
     const printNoticeField = document.getElementById('printNotice');
     if (printNoticeField) {
@@ -1356,8 +1371,8 @@ function fillFormFromNimbotAutoprintParams(params) {
     if (storeEl && params.has('store')) {
         storeEl.value = params.get('store') || '';
         saveStoreName(storeEl.value);
-        if (typeof autoGrowTextarea === 'function') autoGrowTextarea(storeEl);
     }
+    syncStoreNameVisibility();
 
     const serialRaw = params.get('serial');
     const serialNum = serialRaw === null ? null : Number(serialRaw);
@@ -4008,18 +4023,18 @@ function loadFromHistory(item) {
     document.getElementById('beltCost').value = item.beltCost || '';
     document.getElementById('desiredPrice').value = item.desiredPrice;
 
-    const storeNameField = document.getElementById('storeName');
-    if (storeNameField && item.storeName != null) {
-        storeNameField.value = item.storeName || '';
-        saveStoreName(storeNameField.value);
-        autoGrowTextarea(storeNameField);
-    }
-
     const circlePriceField = document.getElementById('circlePrice');
     if (circlePriceField && item.circlePrice != null) {
         circlePriceField.checked = !!item.circlePrice;
         saveCirclePrice(circlePriceField.checked);
     }
+
+    const storeNameField = document.getElementById('storeName');
+    if (storeNameField && item.storeName != null) {
+        storeNameField.value = item.storeName || '';
+        saveStoreName(storeNameField.value);
+    }
+    syncStoreNameVisibility();
 
     // 履歴の連番で再印字する。次に使う連番は印字後に戻す
     if (item.serialNumber !== undefined && item.serialNumber !== null && item.serialNumber !== '') {
