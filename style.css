@@ -414,6 +414,8 @@ body {
     font-size: 1rem;
     font-weight: 600;
     text-align: left;
+    white-space: pre-line;
+    line-height: 1.45;
     cursor: pointer;
 }
 
@@ -449,8 +451,16 @@ body {
     color: var(--text);
     font-size: 0.95rem;
     font-weight: 600;
-    line-height: 1.4;
+    line-height: 1.45;
+    white-space: pre-line;
     word-break: break-word;
+}
+
+#menuStoreNameInput {
+    width: 100%;
+    min-height: 72px;
+    resize: vertical;
+    margin-bottom: 10px;
 }
 
 .menu-store-item-delete {

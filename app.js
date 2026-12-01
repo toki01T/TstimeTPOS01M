@@ -67,8 +67,17 @@ function saveStoreNameList(list) {
     }
 }
 
+function normalizeStoreNameText(name) {
+    return String(name || '')
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '\n')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+}
+
 function registerStoreName(name) {
-    const value = String(name || '').trim();
+    const value = normalizeStoreNameText(name);
     if (!value) return { ok: false, reason: 'empty' };
     const list = loadStoreNameList();
     if (list.indexOf(value) !== -1) return { ok: false, reason: 'duplicate', list: list };
@@ -153,7 +162,7 @@ function renderStoreNameDropdown() {
 function applyStoreNameSelection(name) {
     const field = document.getElementById('storeName');
     if (!field) return;
-    field.value = String(name || '');
+    field.value = normalizeStoreNameText(name);
     saveStoreName(field.value);
     autoGrowTextarea(field);
     closeStoreNameDropdown();
@@ -739,12 +748,14 @@ document.addEventListener('DOMContentLoaded', function() {
     const storeNameField = document.getElementById('storeName');
     if (storeNameField) {
         storeNameField.value = loadStoreName();
+        // Enterで改行できるよう、特別なキー処理は付けない
         storeNameField.addEventListener('input', function() {
             saveStoreName(this.value);
             autoGrowTextarea(this);
             closeStoreNameDropdown();
             updatePreview();
         });
+        autoGrowTextarea(storeNameField);
     }
 
     const storeNamePickerBtn = document.getElementById('storeNamePickerBtn');
@@ -794,16 +805,15 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
             menuStoreNameInput.value = '';
+            autoGrowTextarea(menuStoreNameInput);
             renderMenuStoreList();
             renderStoreNameDropdown();
             showMessage('店舗名を登録しました', 'success');
         };
         registerStoreNameBtn.addEventListener('click', doRegister);
-        menuStoreNameInput.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                doRegister();
-            }
+        // Enterは改行。登録はボタンで行う
+        menuStoreNameInput.addEventListener('input', function() {
+            autoGrowTextarea(this);
         });
     }
 
