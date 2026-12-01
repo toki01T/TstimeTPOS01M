@@ -2578,38 +2578,39 @@ function buildQRModules(text, correctLevel) {
 // ライブラリ任せの拡大縮小だとセルの境界がドットの境界とずれ、
 // 白黒に落とす際に太いセルと細いセルが混ざって読み取れなくなる
 function createPrintableQRCode(text, maxSizePx) {
-    // 通常は約30mm。情報量（モジュール数）が多いときだけ少し大きくして読みやすくする
+    // 読み取り優先: セルは最低3ドット、周囲余白は十分に取る
+    // 情報量が多いときだけ全体を少し大きくする
     const qr = buildQRModules(text, QRCode.CorrectLevel.L);
-    let targetPx = 240; // 約30mm（8dot/mm）
-    if (qr.count >= 50) targetPx = 264; // 約33mm
-    if (qr.count >= 65) targetPx = 288; // 約36mm
-    if (qr.count >= 80) targetPx = 304; // 約38mm
-    const hardMax = Math.max(targetPx, Math.min(maxSizePx || 320, 320)); // 上限約40mm
-    // 情報が多いほどセルが細くなりやすいので、最低ドットを上げる
-    const minCellDots = qr.count >= 57 ? 3 : 2;
+    let targetPx = 248; // 約31mm
+    if (qr.count >= 50) targetPx = 272; // 約34mm
+    if (qr.count >= 65) targetPx = 296; // 約37mm
+    if (qr.count >= 80) targetPx = 320; // 約40mm
+    const hardMax = Math.max(targetPx, Math.min(maxSizePx || 336, 336));
+    const minCellDots = 3; // 2ドットはサーマルで潰れやすい
 
-    let quietCells = 2;
+    // 規格上は4モジュール余白が望ましい。狭くても2は維持
+    let quietCells = 3;
     let totalCells = qr.count + quietCells * 2;
     let cellDots = Math.round(targetPx / totalCells);
     cellDots = Math.max(minCellDots, Math.min(6, cellDots));
+
+    if (totalCells * cellDots > hardMax) {
+        quietCells = 2;
+        totalCells = qr.count + quietCells * 2;
+        cellDots = Math.max(minCellDots, Math.min(6, Math.round(targetPx / totalCells)));
+    }
     while (cellDots > minCellDots && totalCells * cellDots > hardMax) {
         cellDots -= 1;
     }
-    if (totalCells * cellDots > hardMax) {
-        quietCells = 1;
-        totalCells = qr.count + quietCells * 2;
-        cellDots = Math.max(minCellDots, Math.min(6, Math.round(targetPx / totalCells)));
-        while (cellDots > minCellDots && totalCells * cellDots > hardMax) {
-            cellDots -= 1;
-        }
-    }
-    // 目標付近までセルを太くする（情報量が多いほど target 自体が大きい）
+    // 目標付近までセルを太くする
     while (cellDots < 6 && totalCells * (cellDots + 1) <= Math.min(hardMax, targetPx + 24)) {
         cellDots += 1;
     }
-    // どうしても上限超過なら2ドットまで許容（読めなくなるよりは出す）
-    while (cellDots > 2 && totalCells * cellDots > hardMax) {
-        cellDots -= 1;
+    // それでも入らないときだけ余白を2→それでも3ドット優先でサイズ超過を許容しにくい範囲で調整
+    if (totalCells * cellDots > hardMax && quietCells > 2) {
+        quietCells = 2;
+        totalCells = qr.count + quietCells * 2;
+        cellDots = Math.max(minCellDots, Math.min(6, Math.floor(hardMax / totalCells)));
     }
 
     const size = totalCells * cellDots;
@@ -2841,8 +2842,8 @@ async function renderThermalLabelCanvas(labelData, options) {
     // MP-B20は排紙距離があるので余白多め。TM系はカットがあるので短くてよい
     const paddingBottom = options.paddingBottom != null ? options.paddingBottom : (14 * pxPerMm);
     const fontFamily = MPB20_FONT_FAMILY;
-    // QRは約30mm前後。情報量が多いときだけ createPrintableQRCode 側で少し拡大
-    const qr = createPrintableQRCode(labelData.dataURL, 320);
+    // QRは読み取り優先（セル3ドット以上）。情報量が多いときだけ少し拡大
+    const qr = createPrintableQRCode(labelData.dataURL, 336);
     const qrSize = qr.size;
 
     const fonts = {
@@ -3013,10 +3014,11 @@ async function renderThermalLabelCanvas(labelData, options) {
         drawDottedSeparator(ctx, centerX, y, contentWidthPx);
         y += dottedBlockPx;
 
-        // 補間するとセルの境界がドット境界からずれるため、拡大は等倍コピーで行う
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(qr.canvas, Math.round(centerX - qrSize / 2), Math.round(y), qrSize, qrSize);
-        ctx.imageSmoothingEnabled = true;
+        // QRは帯の縮小二値化だとセルがにじむので、ここでは白枠だけ確保し後で等倍載せする
+        qrDrawTop = Math.round(y);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(centerX - qrSize / 2) - 4, qrDrawTop - 4, qrSize + 8, qrSize + 8);
+        ctx.fillStyle = '#000000';
         y += qrSize + 10;
 
         drawFittedLine(
@@ -3046,6 +3048,7 @@ async function renderThermalLabelCanvas(labelData, options) {
     const supersample = options.supersample != null ? options.supersample : 3;
     const bandHeight = 400;
     const bandMargin = 16;
+    let qrDrawTop = 0;
 
     const outputCanvas = document.createElement('canvas');
     outputCanvas.width = widthPx;
@@ -3073,6 +3076,14 @@ async function renderThermalLabelCanvas(labelData, options) {
     }
 
     outputCtx.putImageData(outputImage, 0, 0);
+
+    // QRを等倍で重ねる（セル境界をドットに揃えて読みやすくする）
+    const qrX = Math.round(centerX - qrSize / 2);
+    outputCtx.fillStyle = '#ffffff';
+    outputCtx.fillRect(qrX - 4, qrDrawTop - 4, qrSize + 8, qrSize + 8);
+    outputCtx.imageSmoothingEnabled = false;
+    outputCtx.drawImage(qr.canvas, qrX, qrDrawTop, qrSize, qrSize);
+
     if (options.anchorBottomMargin) {
         drawBottomAnchorMarks(outputCtx, widthPx, finalHeight);
     }
