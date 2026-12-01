@@ -3712,6 +3712,9 @@ function packedToPendingPayload(packed) {
         batteryCost: packed.p2 != null ? String(packed.p2) : null,
         beltCost: packed.p3 != null ? String(packed.p3) : null,
         desiredPrice: packed.p4 != null ? String(packed.p4) : null,
+        salePrice: packed.p5 != null ? String(packed.p5) : null,
+        storeName: packed.sn != null ? String(packed.sn) : null,
+        circlePrice: packed.cir === 1 || packed.cir === '1' || packed.cir === true,
         printer: packed.pr != null ? String(packed.pr) : null
     };
 }
@@ -3728,6 +3731,9 @@ function generateDataURL(modelNumber, category, operation, purchasePrice, batter
     const baseURL = window.location.origin + window.location.pathname;
     const payload = {};
     const printer = loadPrinterSelection();
+    const circleOn = getCirclePriceEnabled();
+    const storeName = getStoreNameValue();
+    const salePrice = getSalePriceValue();
 
     if (serialNumber) payload.s = String(serialNumber);
     if (modelNumber) payload.m = modelNumber;
@@ -3737,6 +3743,11 @@ function generateDataURL(modelNumber, category, operation, purchasePrice, batter
     if (batteryCost) payload.p2 = batteryCost;
     if (beltCost) payload.p3 = beltCost;
     if (desiredPrice) payload.p4 = desiredPrice;
+    if (circleOn) {
+        payload.cir = 1;
+        if (salePrice) payload.p5 = salePrice;
+        if (storeName) payload.sn = storeName;
+    }
     if (printer) payload.pr = printer;
 
     return baseURL + '?d=' + encryptLabelPayload(payload, QR_LOAD_PASSWORD);
@@ -3772,6 +3783,27 @@ function applyQrPayload(payload, options) {
     if (payload.batteryCost) document.getElementById('batteryCost').value = payload.batteryCost;
     if (payload.beltCost) document.getElementById('beltCost').value = payload.beltCost;
     if (payload.desiredPrice) document.getElementById('desiredPrice').value = payload.desiredPrice;
+
+    // ○・店舗名・売却金額もQRから復元する
+    const circleField = document.getElementById('circlePrice');
+    if (circleField && payload.circlePrice != null) {
+        circleField.checked = !!payload.circlePrice;
+        saveCirclePrice(circleField.checked);
+    }
+
+    const storeField = document.getElementById('storeName');
+    if (storeField && payload.storeName != null) {
+        storeField.value = payload.storeName || '';
+        saveStoreName(storeField.value);
+        autoGrowTextarea(storeField);
+    }
+
+    const saleField = document.getElementById('salePrice');
+    if (saleField && payload.salePrice != null) {
+        saleField.value = String(payload.salePrice || '').replace(/[^\d]/g, '');
+    }
+
+    syncCircleModeUi();
 
     if (payload.category) {
         const categorySelect = document.getElementById('categoryType');
