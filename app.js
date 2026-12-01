@@ -2578,20 +2578,31 @@ function buildQRModules(text, correctLevel) {
 // ライブラリ任せの拡大縮小だとセルの境界がドットの境界とずれ、
 // 白黒に落とす際に太いセルと細いセルが混ざって読み取れなくなる
 function createPrintableQRCode(text, maxSizePx) {
-    // 用紙幅いっぱいに広げると印字データが肥大して遅くなるので、
-    // セルは2〜3ドットに固定し、上限内に収める
+    // 狙い: 約30mm前後（読み取れる最小より大きく、用紙幅いっぱいより小さい）
+    // 以前はセル3固定でデータが少ないとQR自体が小さくなりすぎていた
     const qr = buildQRModules(text, QRCode.CorrectLevel.L);
+    const targetPx = 240; // 約30mm（8dot/mm）
+    const hardMax = Math.max(targetPx, Math.min(maxSizePx || 256, 280)); // 上限約35mm
+
     let quietCells = 2;
     let totalCells = qr.count + quietCells * 2;
-    const hardMax = Math.max(96, Math.min(maxSizePx || 200, 208)); // 約12〜26mm
-    let cellDots = 3;
+    // 目標サイズに最も近い整数セル幅（2〜5）。小さすぎ・大きすぎを避ける
+    let cellDots = Math.round(targetPx / totalCells);
+    cellDots = Math.max(2, Math.min(5, cellDots));
     while (cellDots > 2 && totalCells * cellDots > hardMax) {
         cellDots -= 1;
     }
-    // まだはみ出すときだけ余白をさらに詰める（最低2ドットは維持）
     if (totalCells * cellDots > hardMax) {
         quietCells = 1;
         totalCells = qr.count + quietCells * 2;
+        cellDots = Math.max(2, Math.min(5, Math.round(targetPx / totalCells)));
+        while (cellDots > 2 && totalCells * cellDots > hardMax) {
+            cellDots -= 1;
+        }
+    }
+    // 目標より明らかに小さいときは、上限までセルを太くする
+    while (cellDots < 5 && totalCells * (cellDots + 1) <= Math.min(hardMax, targetPx + 24)) {
+        cellDots += 1;
     }
 
     const size = totalCells * cellDots;
@@ -2823,8 +2834,8 @@ async function renderThermalLabelCanvas(labelData, options) {
     // MP-B20は排紙距離があるので余白多め。TM系はカットがあるので短くてよい
     const paddingBottom = options.paddingBottom != null ? options.paddingBottom : (14 * pxPerMm);
     const fontFamily = MPB20_FONT_FAMILY;
-    // QRは適度な大きさに抑える（大きすぎると印字データが増えて遅くなる）
-    const qr = createPrintableQRCode(labelData.dataURL, 200);
+    // QRは約30mm前後（小さすぎて読めない／大きすぎて遅い、の中間）
+    const qr = createPrintableQRCode(labelData.dataURL, 256);
     const qrSize = qr.size;
 
     const fonts = {
