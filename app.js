@@ -2578,31 +2578,38 @@ function buildQRModules(text, correctLevel) {
 // ライブラリ任せの拡大縮小だとセルの境界がドットの境界とずれ、
 // 白黒に落とす際に太いセルと細いセルが混ざって読み取れなくなる
 function createPrintableQRCode(text, maxSizePx) {
-    // 狙い: 約30mm前後（読み取れる最小より大きく、用紙幅いっぱいより小さい）
-    // 以前はセル3固定でデータが少ないとQR自体が小さくなりすぎていた
+    // 通常は約30mm。情報量（モジュール数）が多いときだけ少し大きくして読みやすくする
     const qr = buildQRModules(text, QRCode.CorrectLevel.L);
-    const targetPx = 240; // 約30mm（8dot/mm）
-    const hardMax = Math.max(targetPx, Math.min(maxSizePx || 256, 280)); // 上限約35mm
+    let targetPx = 240; // 約30mm（8dot/mm）
+    if (qr.count >= 50) targetPx = 264; // 約33mm
+    if (qr.count >= 65) targetPx = 288; // 約36mm
+    if (qr.count >= 80) targetPx = 304; // 約38mm
+    const hardMax = Math.max(targetPx, Math.min(maxSizePx || 320, 320)); // 上限約40mm
+    // 情報が多いほどセルが細くなりやすいので、最低ドットを上げる
+    const minCellDots = qr.count >= 57 ? 3 : 2;
 
     let quietCells = 2;
     let totalCells = qr.count + quietCells * 2;
-    // 目標サイズに最も近い整数セル幅（2〜5）。小さすぎ・大きすぎを避ける
     let cellDots = Math.round(targetPx / totalCells);
-    cellDots = Math.max(2, Math.min(6, cellDots));
-    while (cellDots > 2 && totalCells * cellDots > hardMax) {
+    cellDots = Math.max(minCellDots, Math.min(6, cellDots));
+    while (cellDots > minCellDots && totalCells * cellDots > hardMax) {
         cellDots -= 1;
     }
     if (totalCells * cellDots > hardMax) {
         quietCells = 1;
         totalCells = qr.count + quietCells * 2;
-        cellDots = Math.max(2, Math.min(6, Math.round(targetPx / totalCells)));
-        while (cellDots > 2 && totalCells * cellDots > hardMax) {
+        cellDots = Math.max(minCellDots, Math.min(6, Math.round(targetPx / totalCells)));
+        while (cellDots > minCellDots && totalCells * cellDots > hardMax) {
             cellDots -= 1;
         }
     }
-    // 目標より小さいときは、約30mm付近までセルを太くする
+    // 目標付近までセルを太くする（情報量が多いほど target 自体が大きい）
     while (cellDots < 6 && totalCells * (cellDots + 1) <= Math.min(hardMax, targetPx + 24)) {
         cellDots += 1;
+    }
+    // どうしても上限超過なら2ドットまで許容（読めなくなるよりは出す）
+    while (cellDots > 2 && totalCells * cellDots > hardMax) {
+        cellDots -= 1;
     }
 
     const size = totalCells * cellDots;
@@ -2834,8 +2841,8 @@ async function renderThermalLabelCanvas(labelData, options) {
     // MP-B20は排紙距離があるので余白多め。TM系はカットがあるので短くてよい
     const paddingBottom = options.paddingBottom != null ? options.paddingBottom : (14 * pxPerMm);
     const fontFamily = MPB20_FONT_FAMILY;
-    // QRは約30mm前後（小さすぎて読めない／大きすぎて遅い、の中間）
-    const qr = createPrintableQRCode(labelData.dataURL, 256);
+    // QRは約30mm前後。情報量が多いときだけ createPrintableQRCode 側で少し拡大
+    const qr = createPrintableQRCode(labelData.dataURL, 320);
     const qrSize = qr.size;
 
     const fonts = {
