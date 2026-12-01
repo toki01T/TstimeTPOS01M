@@ -2577,25 +2577,21 @@ function buildQRModules(text, correctLevel) {
 // ライブラリ任せの拡大縮小だとセルの境界がドットの境界とずれ、
 // 白黒に落とす際に太いセルと細いセルが混ざって読み取れなくなる
 function createPrintableQRCode(text, maxSizePx) {
-    // まずはLでモジュール数を抑え、セルを大きく保つ
-    let qr = buildQRModules(text, QRCode.CorrectLevel.L);
-    let quietCells = 4;
+    // 用紙幅いっぱいに広げると印字データが肥大して遅くなるので、
+    // セルは2〜3ドットに固定し、上限内に収める
+    const qr = buildQRModules(text, QRCode.CorrectLevel.L);
+    let quietCells = 2;
     let totalCells = qr.count + quietCells * 2;
-    let cellDots = Math.floor(maxSizePx / totalCells);
-
-    // 1ドットセルは読み取り不能になりやすいので、余白を詰めてでも3ドットを優先
-    if (cellDots < 3) {
-        quietCells = 2;
+    const hardMax = Math.max(96, Math.min(maxSizePx || 160, 168)); // 約12〜21mm
+    let cellDots = 3;
+    while (cellDots > 2 && totalCells * cellDots > hardMax) {
+        cellDots -= 1;
+    }
+    // まだはみ出すときだけ余白をさらに詰める（最低2ドットは維持）
+    if (totalCells * cellDots > hardMax) {
+        quietCells = 1;
         totalCells = qr.count + quietCells * 2;
-        cellDots = Math.floor(maxSizePx / totalCells);
     }
-    if (cellDots < 3) {
-        // 用紙幅いっぱいまで広げて再計算
-        const wide = Math.max(maxSizePx, 384);
-        cellDots = Math.floor(wide / totalCells);
-    }
-    // 最低2ドット。1ドットは印字で潰れて読めない
-    cellDots = Math.max(2, cellDots | 0);
 
     const size = totalCells * cellDots;
     const canvas = document.createElement('canvas');
@@ -2826,8 +2822,8 @@ async function renderThermalLabelCanvas(labelData, options) {
     // MP-B20は排紙距離があるので余白多め。TM系はカットがあるので短くてよい
     const paddingBottom = options.paddingBottom != null ? options.paddingBottom : (14 * pxPerMm);
     const fontFamily = MPB20_FONT_FAMILY;
-    // 型番が長いほどQRのセル数が増えるので、用紙幅近くまで使いセルを粗く保つ
-    const qr = createPrintableQRCode(labelData.dataURL, widthPx - 8);
+    // QRは読み取れる最小付近に抑える（大きいと印字データが増えて遅くなる）
+    const qr = createPrintableQRCode(labelData.dataURL, 160);
     const qrSize = qr.size;
 
     const fonts = {
