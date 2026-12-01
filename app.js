@@ -1028,14 +1028,15 @@ function printLabel() {
         operation = operationType;
     }
     
-    // 入力チェック（型番と金額は必須。○ON時は売却金額も必須）
+    // 入力チェック（型番と金額は必須）
+    // ○ONで売却金額が空のときは、金額欄を○付き印字に使う（印字自体は止めない）
     if (!modelNumber || !desiredPrice) {
         showMessage('必須項目（型番、金額）を入力してください', 'error');
         return;
     }
     if (getCirclePriceEnabled() && !getSalePriceValue()) {
-        showMessage('売却金額を入力してください', 'error');
-        return;
+        const saleField = document.getElementById('salePrice');
+        if (saleField) saleField.value = String(desiredPrice).replace(/[^\d]/g, '');
     }
     
     // 選択されたプリンターに応じた印刷処理
@@ -1117,19 +1118,21 @@ function setupBottomButtonReveal() {
         buttonSection.classList.toggle('is-visible', isAtBottom);
     }
 
+    // ボタン自体を監視。少しでも見えたら表示（○ONで欄が増えても押しやすく）
     const observer = new IntersectionObserver(function(entries) {
         entries.forEach(function(entry) {
             applyVisibility(entry.isIntersecting);
         });
-    }, { root: null, threshold: 0.6, rootMargin: '0px 0px -8px 0px' });
+    }, { root: null, threshold: 0, rootMargin: '0px 0px -4px 0px' });
 
     observer.observe(buttonSection);
+    if (!mobileQuery.matches) {
+        buttonSection.classList.add('is-visible');
+    }
 
     mobileQuery.addEventListener('change', function() {
         if (!mobileQuery.matches) {
             buttonSection.classList.add('is-visible');
-        } else {
-            buttonSection.classList.remove('is-visible');
         }
     });
 }
@@ -1698,6 +1701,7 @@ function buildNimbotAutoprintPageUrl(serialNumber, modelNumber, category, operat
     params.set('price2', String(batteryCost || ''));
     params.set('price3', String(beltCost || ''));
     params.set('price4', String(desiredPrice || ''));
+    params.set('price5', String(getSalePriceValue() || ''));
     params.set('notice', document.getElementById('printNotice') && document.getElementById('printNotice').checked ? '1' : '0');
     params.set('circle', getCirclePriceEnabled() ? '1' : '0');
     params.set('store', getStoreNameValue());
@@ -1719,6 +1723,7 @@ function fillFormFromNimbotAutoprintParams(params) {
     const purchaseEl = document.getElementById('purchasePrice');
     const batteryEl = document.getElementById('batteryCost');
     const beltEl = document.getElementById('beltCost');
+    const saleEl = document.getElementById('salePrice');
     const noticeEl = document.getElementById('printNotice');
     const circleEl = document.getElementById('circlePrice');
     const storeEl = document.getElementById('storeName');
@@ -1728,6 +1733,9 @@ function fillFormFromNimbotAutoprintParams(params) {
     if (purchaseEl) purchaseEl.value = params.get('price1') || '';
     if (batteryEl) batteryEl.value = params.get('price2') || '';
     if (beltEl) beltEl.value = params.get('price3') || '';
+    if (saleEl && params.has('price5')) {
+        saleEl.value = String(params.get('price5') || '').replace(/[^\d]/g, '');
+    }
     if (noticeEl) noticeEl.checked = params.get('notice') === '1';
     if (circleEl && params.has('circle')) {
         circleEl.checked = params.get('circle') === '1';
