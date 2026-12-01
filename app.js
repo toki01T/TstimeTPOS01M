@@ -2380,14 +2380,13 @@ function binarizeCanvas(ctx, width, height) {
     ctx.putImageData(image, 0, 0);
 }
 
-// 短い値＋太いモジュール＋十分な高さ。幅は用紙いっぱいに伸ばす（均一縮小はしない）
+// 短い値＋太いモジュール。ラベル幅・指定高さいっぱいに描く
 async function drawNimbotBarcodeToCanvas(barcodeValue, maxWidth, height) {
-    const quietZone = 10;
-    const probe = await loadSvgImage(renderNimbotBarcodeSvg(barcodeValue, 1, Math.max(24, height), quietZone));
+    const quietZone = 8;
+    const probe = await loadSvgImage(renderNimbotBarcodeSvg(barcodeValue, 1, Math.max(40, height), quietZone));
     const naturalWidth = Math.max(1, probe.width);
-    // 最低3ドットを目指し、収まらなければ2まで下げる（1ドットは読めない）
-    let moduleWidth = Math.floor(maxWidth / naturalWidth);
-    if (moduleWidth < 3) moduleWidth = 3;
+    // 3ドット以上を優先。どうしても入らなければ2（1は読取不可なので使わない）
+    let moduleWidth = Math.max(3, Math.floor(maxWidth / naturalWidth));
     while (moduleWidth > 2 && naturalWidth * moduleWidth > maxWidth) {
         moduleWidth -= 1;
     }
@@ -2403,29 +2402,29 @@ async function drawNimbotBarcodeToCanvas(barcodeValue, maxWidth, height) {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, maxWidth, height);
     ctx.imageSmoothingEnabled = false;
-    // 高さいっぱい・幅いっぱい（横だけ軽く伸ばしてバーを太く見せる）
     ctx.drawImage(img, 0, 0, maxWidth, height);
     binarizeCanvas(ctx, maxWidth, height);
     return tmp;
 }
 
-// 添付レイアウト: T's time / 8桁 / 商品行 / ¥金額- / 注意文 / CODE128
+// 添付レイアウト: 上に文字、下半分近くを大きめCODE128
 // 文字は拡大描画→ドット化してから渡す（グレー縁が二値化で潰れるのを防ぐ）
 async function renderNimbotB1LabelCanvas(record) {
     await ensurePrintFontReady();
 
-    const widthPx = NIMBOT_B1_SIZE.w_px;
-    const heightPx = NIMBOT_B1_SIZE.h_px;
-    const marginX = 8;
-    const marginY = 4;
+    const widthPx = NIMBOT_B1_SIZE.w_px;   // 384
+    const heightPx = NIMBOT_B1_SIZE.h_px; // 240
+    const marginX = 6;
+    const marginY = 3;
     const contentWidth = widthPx - marginX * 2;
+    // バーコードはほぼ全幅・高さの約半分（約15mm）。読取優先
+    const barcodePadX = 4;
+    const barcodeWidth = widthPx - barcodePadX * 2;
+    const barcodeHeight = 120;
+    const barcodeTop = heightPx - marginY - barcodeHeight;
+    const textBottom = barcodeTop - 4;
     const fontFamily = MPB20_FONT_FAMILY;
-    const noticeSize = 12;
-    const noticeLine = 14;
-    // 約11mm。これ未満だとカメラ読取が厳しい（ラベル高30mm中のバランス）
-    const barcodeHeightTarget = 88;
-    const priceSizeBase = 24;
-    const headerBlock = 20;
+    const headerBlock = 18;
     const productTop = marginY + headerBlock;
     const supersample = 3;
 
@@ -2440,8 +2439,8 @@ async function renderNimbotB1LabelCanvas(record) {
     hiCtx.textBaseline = 'top';
 
     // 上段: 左 T's time / 右 8桁
-    drawNimbotLeftText(hiCtx, "T's time", marginX, marginY, MPB20_HEADER_FONT_FAMILY, 18, 'bold');
-    hiCtx.font = 'bold 18px ' + fontFamily;
+    drawNimbotLeftText(hiCtx, "T's time", marginX, marginY, MPB20_HEADER_FONT_FAMILY, 16, 'bold');
+    hiCtx.font = 'bold 16px ' + fontFamily;
     hiCtx.textAlign = 'right';
     hiCtx.textBaseline = 'top';
     hiCtx.lineJoin = 'round';
@@ -2451,83 +2450,68 @@ async function renderNimbotB1LabelCanvas(record) {
     hiCtx.strokeText(String(record.displayCode || '00000000'), widthPx - marginX, marginY);
     hiCtx.fillText(String(record.displayCode || '00000000'), widthPx - marginX, marginY);
 
-    const priceBlock = priceSizeBase + 8;
-    const noticeBlock = noticeLine * NIMBOT_NOTICE_LINES.length + 4;
-    const reservedBottom = priceBlock + noticeBlock + barcodeHeightTarget + marginY + 6;
-    const productAreaHeight = Math.max(18, heightPx - productTop - reservedBottom);
+    // 金額＋短い注意1行分を下側に確保し、残りを商品行に使う
+    const priceSizeBase = 22;
+    const noticeOneLine = 14;
+    const reservedForPriceNotice = priceSizeBase + 4 + noticeOneLine + 4;
+    const productAreaHeight = Math.max(14, textBottom - productTop - reservedForPriceNotice);
 
-    // 計測は等倍コンテキストで行う
     const measureCanvas = document.createElement('canvas');
     const measureCtx = measureCanvas.getContext('2d');
     const modelWrap = buildNimbotModelWrap(measureCtx, record.modelNumber, contentWidth, fontFamily);
     const productLines = [];
     if (record.category) {
-        productLines.push({ text: String(record.category), size: Math.max(13, modelWrap.fontSize) });
+        productLines.push({ text: String(record.category), size: Math.min(14, Math.max(12, modelWrap.fontSize)) });
     }
     modelWrap.lines.forEach(function(line) {
-        productLines.push({ text: line, size: Math.max(12, modelWrap.fontSize) });
+        productLines.push({ text: line, size: Math.min(14, Math.max(11, modelWrap.fontSize)) });
     });
-    if (record.operation && modelWrap.lines.length <= 2) {
-        productLines.push({ text: String(record.operation), size: 13 });
+    if (record.operation && modelWrap.lines.length <= 1) {
+        productLines.push({ text: String(record.operation), size: 12 });
     }
 
-    let lineStep = Math.max(16, modelWrap.fontSize + 4);
+    let lineStep = Math.max(14, Math.min(16, modelWrap.fontSize + 3));
     let maxProductLines = Math.max(1, Math.floor(productAreaHeight / lineStep));
     if (productLines.length > maxProductLines && productLines.length > 0) {
-        lineStep = Math.max(14, Math.floor(productAreaHeight / Math.min(productLines.length, 6)));
+        lineStep = Math.max(12, Math.floor(productAreaHeight / Math.min(productLines.length, 4)));
         maxProductLines = Math.max(1, Math.floor(productAreaHeight / lineStep));
     }
 
     let y = productTop;
     const drawnProductCount = Math.min(productLines.length, maxProductLines);
     for (let i = 0; i < drawnProductCount; i++) {
+        if (y + lineStep > textBottom - reservedForPriceNotice) break;
         drawNimbotLeftText(hiCtx, productLines[i].text, marginX, y, fontFamily, productLines[i].size, 'bold');
         y += lineStep;
     }
 
-    y += 3;
+    y += 2;
     const priceText = formatNimbotPriceYen(record.desiredPrice);
     let priceSize = priceSizeBase;
     measureCtx.font = 'bold ' + priceSize + 'px ' + fontFamily;
-    while (priceSize > 16 && measureCtx.measureText(priceText).width > contentWidth) {
+    while (priceSize > 14 && measureCtx.measureText(priceText).width > contentWidth) {
         priceSize -= 1;
         measureCtx.font = 'bold ' + priceSize + 'px ' + fontFamily;
     }
-    const minNeedAfterPrice = noticeBlock + barcodeHeightTarget + marginY;
-    if (y + priceSize + 6 + minNeedAfterPrice > heightPx) {
-        const allowed = heightPx - minNeedAfterPrice - y - 6;
-        if (allowed >= 16) priceSize = Math.min(priceSize, allowed);
+    if (y + priceSize > textBottom - noticeOneLine) {
+        y = Math.max(productTop, textBottom - noticeOneLine - priceSize - 2);
     }
     drawNimbotLeftText(hiCtx, priceText, marginX, y, fontFamily, priceSize, 'bold');
-    y += priceSize + 6;
+    y += priceSize + 2;
 
-    // バーコード領域を先に固定し、注意文はその上の残りに収める
-    const barcodeHeight = barcodeHeightTarget;
-    const barcodeTop = heightPx - marginY - barcodeHeight;
-    const noticeBottomLimit = barcodeTop - 4;
-
-    // 注意文は通常ウェイト（太字だと濃くなりすぎる）
-    let noticeFont = noticeSize;
+    // 注意は1行だけ（バーコード領域を圧迫しない）
+    const notice = '※査定額が大きく離れる場合はお売りできません';
+    let noticeFont = 11;
     measureCtx.font = 'normal ' + noticeFont + 'px ' + MPB20_FONT_REGULAR_FAMILY;
-    NIMBOT_NOTICE_LINES.forEach(function(line) {
-        while (noticeFont > 11 && measureCtx.measureText(line).width > contentWidth) {
-            noticeFont -= 1;
-            measureCtx.font = 'normal ' + noticeFont + 'px ' + MPB20_FONT_REGULAR_FAMILY;
-        }
-    });
-    let noticeStep = Math.max(15, noticeFont + 2);
-    const noticeNeed = noticeStep * NIMBOT_NOTICE_LINES.length;
-    if (y + noticeNeed > noticeBottomLimit && NIMBOT_NOTICE_LINES.length > 0) {
-        noticeStep = Math.max(13, Math.floor((noticeBottomLimit - y) / NIMBOT_NOTICE_LINES.length));
+    while (noticeFont > 9 && measureCtx.measureText(notice).width > contentWidth) {
+        noticeFont -= 1;
+        measureCtx.font = 'normal ' + noticeFont + 'px ' + MPB20_FONT_REGULAR_FAMILY;
     }
-    NIMBOT_NOTICE_LINES.forEach(function(line) {
-        if (y + noticeStep > noticeBottomLimit + 2) return;
-        drawNimbotLeftText(hiCtx, line, marginX, y, MPB20_FONT_REGULAR_FAMILY, noticeFont, 'normal');
-        y += noticeStep;
-    });
+    if (y + noticeFont <= textBottom) {
+        drawNimbotLeftText(hiCtx, notice, marginX, y, MPB20_FONT_REGULAR_FAMILY, noticeFont, 'normal');
+    }
 
-    // 文字だけドット化（バーコードは後から等倍で重ねる）
-    // 閾値を下げてグレー縁を黒にしすぎない（濃さ対策）
+    // 文字だけドット化（バーコード領域は白で潰してから後載せ）
     const outputCanvas = document.createElement('canvas');
     outputCanvas.width = widthPx;
     outputCanvas.height = heightPx;
@@ -2536,9 +2520,16 @@ async function renderNimbotB1LabelCanvas(record) {
     reduceBandToDots(hiCtx, supersample, 0, widthPx, heightPx, outputImage, 0, NIMBOT_INK_THRESHOLD);
     outputCtx.putImageData(outputImage, 0, 0);
 
-    const barcodeCanvas = await drawNimbotBarcodeToCanvas(record.barcodeValue, contentWidth, barcodeHeight);
+    outputCtx.fillStyle = '#ffffff';
+    outputCtx.fillRect(0, barcodeTop - 1, widthPx, heightPx - barcodeTop + 1);
+
+    const barcodeCanvas = await drawNimbotBarcodeToCanvas(
+        record.barcodeValue,
+        barcodeWidth,
+        barcodeHeight
+    );
     outputCtx.imageSmoothingEnabled = false;
-    outputCtx.drawImage(barcodeCanvas, marginX, barcodeTop, contentWidth, barcodeHeight);
+    outputCtx.drawImage(barcodeCanvas, barcodePadX, barcodeTop, barcodeWidth, barcodeHeight);
 
     await waitForNextFrame();
     return outputCanvas;
