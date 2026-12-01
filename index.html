@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
     <!-- 更新が端末のキャッシュに阻まれないよう、修正のたびにこの番号を上げる -->
-    <link rel="stylesheet" href="style.css?v=20261201r">
+    <link rel="stylesheet" href="style.css?v=20261201s">
 </head>
 <body>
     <div class="container">
@@ -180,28 +180,19 @@
             </div>
         </div>
 
-        <!-- QR読取画面（値札のQR） -->
-        <div class="qr-scanner" id="qrScanModal" aria-hidden="true">
-            <div class="qr-scanner-panel">
-                <header class="qr-scanner-header">
-                    <div class="qr-scanner-heading">
-                        <p class="qr-scanner-kicker">SCAN</p>
-                        <h3>QR読取</h3>
-                    </div>
-                    <button type="button" class="qr-scanner-close" id="closeQrScan" aria-label="閉じる">×</button>
-                </header>
-
-                <div class="qr-scanner-stage">
-                    <div class="qr-scan-frame">
-                        <video id="qrScanVideo" class="qr-scan-video" playsinline muted></video>
-                    </div>
-                    <p class="qr-scan-lead">値札のQRを画面に入れてください</p>
-                    <p class="qr-scan-status" id="qrScanStatus"></p>
+        <!-- QR読取（全画面・バーコード読取と同じUI） -->
+        <div class="settings-screen" id="qrScanModal" aria-hidden="true">
+            <div class="settings-screen-panel">
+                <div class="settings-screen-header">
+                    <h3>QRコード読み取り</h3>
+                    <button type="button" class="close-history" id="closeQrScan" aria-label="閉じる">×</button>
                 </div>
-
-                <footer class="qr-scanner-footer">
-                    <button type="button" id="qrScanStop" class="qr-scanner-stop">カメラ停止</button>
-                </footer>
+                <div class="settings-screen-body">
+                    <p class="menu-info menu-info-sub">カメラで値札のQRを枠に合わせてください。</p>
+                    <video id="qrScanVideo" class="barcode-scan-video" playsinline muted></video>
+                    <button type="button" id="qrScanStop" class="menu-button-secondary">カメラ停止</button>
+                    <p class="menu-info menu-info-sub" id="qrScanStatus"></p>
+                </div>
             </div>
         </div>
 
@@ -374,7 +365,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <script src="epos-2.27.0.js" onerror="console.warn('ePOS SDK not loaded')"></script>
-    <script src="niimbot.js?v=20261201r"></script>
-    <script src="app.js?v=20261201r"></script>
+    <script src="niimbot.js?v=20261201s"></script>
+    <script src="app.js?v=20261201s"></script>
 </body>
 </html>

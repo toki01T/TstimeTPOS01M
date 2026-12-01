@@ -4258,31 +4258,14 @@ function openQrScanModal() {
     if (!modal) return;
     qrScanHandled = false;
     qrScanBusy = false;
-    modal.classList.add('active');
-    modal.setAttribute('aria-hidden', 'false');
     setQrScanStatus('');
+    openSettingsScreen('qrScanModal');
     startQrCamera();
-    const sideMenu = document.getElementById('sideMenu');
-    const overlay = document.getElementById('overlay');
-    if (sideMenu) sideMenu.classList.remove('active');
-    // QRモーダル表示中はオーバーレイを残す
-    if (overlay) overlay.classList.add('active');
 }
 
 function closeQrScanModal() {
     stopQrCamera();
-    const modal = document.getElementById('qrScanModal');
-    if (!modal) return;
-    modal.classList.remove('active');
-    modal.setAttribute('aria-hidden', 'true');
-    const overlay = document.getElementById('overlay');
-    if (overlay &&
-        !document.getElementById('passwordModal').classList.contains('active') &&
-        !document.getElementById('historyModal').classList.contains('active') &&
-        !document.getElementById('barcodeScanModal').classList.contains('active') &&
-        !document.getElementById('sideMenu').classList.contains('active')) {
-        overlay.classList.remove('active');
-    }
+    closeSettingsScreen('qrScanModal');
 }
 
 function extractQrPayloadFromText(raw) {
