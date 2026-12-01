@@ -797,8 +797,10 @@ function buildLabelPrintData(serialNumber, modelNumber, category, operation, pur
             'お売りする事が出来ません。',
             'ご了承下さい。'
         ] : [],
-        dateString: formatDateJPFullWidth(now),
+        // 店舗名があるときだけ「売却YYYY年MM月DD日」を店舗名の上に載せる
+        saleDateLine: storeNameLines.length ? formatSaleDateLine(now) : '',
         storeNameLines: storeNameLines,
+        dateString: formatDateJPFullWidth(now),
         qrcodeNumber: buildQrcodeNumberFullWidth(now, serialNumber),
         dataURL: generateDataURL(modelNumber, category, operation, purchasePrice, batteryCost, beltCost, desiredPrice, serialNumber)
     };
@@ -2446,13 +2448,15 @@ async function renderThermalLabelCanvas(labelData, options) {
     if (labelData.priceLines.length) yEstimate += 14;
     yEstimate += desiredBlockPx;
     if (labelData.printNotice) yEstimate += labelData.noticeLines.length * fonts.notice.line + 14;
-    // 日付の下に店舗名、その後2mm空けてから点線、QR
+    // 店舗名あり: 売却日 → 店舗名 → 日付。その後2mm空けて点線、QR
     const dateToDotGapPx = 2 * pxPerMm;
     const dottedBlockPx = 12;
-    yEstimate += fonts.footer.line;
     if (storeNameLines.length) {
-        yEstimate += 10 + storeNameLines.length * fonts.footer.line;
+        yEstimate += fonts.footer.line; // 売却YYYY年MM月DD日
+        yEstimate += 6 + storeNameLines.length * fonts.footer.line;
+        yEstimate += 10; // 店舗名と日付の間隔
     }
+    yEstimate += fonts.footer.line;
     yEstimate += dateToDotGapPx + dottedBlockPx + qrSize + 10 + fonts.footer.line + paddingBottom;
 
     const finalHeight = Math.ceil(yEstimate);
@@ -2540,22 +2544,21 @@ async function renderThermalLabelCanvas(labelData, options) {
             y += 14;
         }
 
-        // 日付は小さいBoldだとがたつくので、印字用Regularをやや大きめに使う
-        drawFittedLine(
-            ctx,
-            labelData.dateString,
-            centerX,
-            Math.round(y),
-            contentWidthPx,
-            MPB20_FONT_REGULAR_FAMILY,
-            fonts.footer.size,
-            fonts.footer.weight
-        );
-        y += fonts.footer.line;
-
-        // 店舗名は日付の下。長い場合は幅で折り返して用紙内に収める
+        // 店舗名があるとき: 売却日 → 店舗名 → 日付
         if (storeNameLines.length) {
-            y += 10;
+            if (labelData.saleDateLine) {
+                drawFittedLine(
+                    ctx,
+                    labelData.saleDateLine,
+                    centerX,
+                    Math.round(y),
+                    contentWidthPx,
+                    MPB20_FONT_REGULAR_FAMILY,
+                    fonts.footer.size,
+                    fonts.footer.weight
+                );
+                y += fonts.footer.line + 6;
+            }
             storeNameLines.forEach(function(line) {
                 drawFittedLine(
                     ctx,
@@ -2569,9 +2572,23 @@ async function renderThermalLabelCanvas(labelData, options) {
                 );
                 y += fonts.footer.line;
             });
+            y += 10;
         }
 
-        // 日付（と店舗名）と点線の間に2mm空ける
+        // 日付は小さいBoldだとがたつくので、印字用Regularをやや大きめに使う
+        drawFittedLine(
+            ctx,
+            labelData.dateString,
+            centerX,
+            Math.round(y),
+            contentWidthPx,
+            MPB20_FONT_REGULAR_FAMILY,
+            fonts.footer.size,
+            fonts.footer.weight
+        );
+        y += fonts.footer.line;
+
+        // 日付と点線の間に2mm空ける
         y += dateToDotGapPx;
         drawDottedSeparator(ctx, centerX, y, contentWidthPx);
         y += dottedBlockPx;
@@ -2992,6 +3009,14 @@ function formatDateJPFullWidth(dateObj) {
     const month = dateObj.getMonth() + 1; // no leading zero (example)
     const day = dateObj.getDate(); // no leading zero (example)
     return `${toFullWidth(String(year))}年　${toFullWidth(String(month))}月　${toFullWidth(String(day))}日`;
+}
+
+// 店舗名ありのときに載せる売却日（例: 売却2026年12月01日）
+function formatSaleDateLine(dateObj) {
+    const year = dateObj.getFullYear();
+    const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const day = String(dateObj.getDate()).padStart(2, '0');
+    return `売却${year}年${month}月${day}日`;
 }
 
 function formatYMDDigits(dateObj) {
