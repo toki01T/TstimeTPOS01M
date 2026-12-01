@@ -262,17 +262,35 @@ function getStoreNameValue() {
     return el ? String(el.value || '').trim() : '';
 }
 
-function syncStoreNameVisibility() {
-    const group = document.getElementById('storeNameGroup');
+function getSalePriceValue() {
+    if (!getCirclePriceEnabled()) return '';
+    const el = document.getElementById('salePrice');
+    return el ? String(el.value || '').replace(/[^\d]/g, '') : '';
+}
+
+function syncCircleModeUi() {
     const circle = document.getElementById('circlePrice');
-    if (!group || !circle) return;
-    if (circle.checked) {
-        group.hidden = false;
-        autoGrowTextarea(document.getElementById('storeName'));
-    } else {
-        group.hidden = true;
-        closeStoreNameDropdown();
+    const storeGroup = document.getElementById('storeNameGroup');
+    const saleGroup = document.getElementById('salePriceGroup');
+    const noticeGroup = document.getElementById('printNoticeGroup');
+    const desiredLabel = document.querySelector('label[for="desiredPrice"]');
+    if (!circle) return;
+
+    const on = !!circle.checked;
+    if (storeGroup) {
+        storeGroup.hidden = !on;
+        if (on) autoGrowTextarea(document.getElementById('storeName'));
+        else closeStoreNameDropdown();
     }
+    if (saleGroup) saleGroup.hidden = !on;
+    // ○ON時は離れ印刷を出さない（売却金額モード）
+    if (noticeGroup) noticeGroup.hidden = on;
+    if (desiredLabel) desiredLabel.textContent = on ? '希望金額' : '金額';
+}
+
+// 互換: 旧名呼び出し用
+function syncStoreNameVisibility() {
+    syncCircleModeUi();
 }
 
 function buildStoreNameLines(storeName) {
@@ -300,6 +318,9 @@ function clearStoreNameAfterPrint() {
     }
     saveStoreName('');
     closeStoreNameDropdown();
+
+    const saleEl = document.getElementById('salePrice');
+    if (saleEl) saleEl.value = '';
 }
 
 function loadSerialNumber() {
@@ -732,7 +753,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // 金額欄: iOS の type=number はフォーカスが残りやすく、型番へ移っても
     // 入力が金額欄へ入ることがある。text + inputmode=numeric にし、型番タップで blur する。
-    const priceFieldIds = ['purchasePrice', 'batteryCost', 'beltCost', 'desiredPrice'];
+    const priceFieldIds = ['purchasePrice', 'batteryCost', 'beltCost', 'desiredPrice', 'salePrice'];
 
     function blurPriceFields() {
         priceFieldIds.forEach(function(id) {
@@ -943,9 +964,13 @@ function printLabel() {
         operation = operationType;
     }
     
-    // 入力チェック（型番と希望金額のみ必須）
+    // 入力チェック（型番と金額は必須。○ON時は売却金額も必須）
     if (!modelNumber || !desiredPrice) {
-        showMessage('必須項目（型番、希望金額）を入力してください', 'error');
+        showMessage('必須項目（型番、金額）を入力してください', 'error');
+        return;
+    }
+    if (getCirclePriceEnabled() && !getSalePriceValue()) {
+        showMessage('売却金額を入力してください', 'error');
         return;
     }
     
@@ -1048,9 +1073,12 @@ function setupBottomButtonReveal() {
 function buildLabelPrintData(serialNumber, modelNumber, category, operation, purchasePrice, batteryCost, beltCost, desiredPrice) {
     const now = new Date();
     const storeNameLines = buildStoreNameLines(getStoreNameValue());
-    // 店舗名があるときは離れ注意文の代わりに店舗名を載せる
-    const printNotice = document.getElementById('printNotice').checked && storeNameLines.length === 0;
     const circlePrice = getCirclePriceEnabled();
+    const salePrice = getSalePriceValue();
+    // ○ON時は離れ注意文を出さない。OFF時のみ、店舗名がなければ離れ印刷を載せる
+    const printNotice = !circlePrice &&
+        document.getElementById('printNotice').checked &&
+        storeNameLines.length === 0;
     // 型番は入力された表記のまま印字する。
     // 英数字を全角にすると1文字ずつ全角の枠に収まって字間が空き、
     // 日本語の行から浮いてしまう
@@ -1064,6 +1092,12 @@ function buildLabelPrintData(serialNumber, modelNumber, category, operation, pur
     if (purchasePrice) priceLines.push(buildPriceLine('購入価格', purchasePrice));
     if (batteryCost) priceLines.push(buildPriceLine('電池代', batteryCost));
     if (beltCost) priceLines.push(buildPriceLine('ベルト代', beltCost));
+    // ○ON時: 金額欄は希望金額として小さい行に載せ、大きな○付きは売却金額
+    if (circlePrice && desiredPrice) {
+        priceLines.push(buildPriceLine('希望金額', desiredPrice));
+    }
+
+    const circledAmount = circlePrice && salePrice ? salePrice : desiredPrice;
 
     return {
         headerLine: `T❜s time   ${formatSerialDigits5FullWidth(serialNumber)}`,
@@ -1071,7 +1105,7 @@ function buildLabelPrintData(serialNumber, modelNumber, category, operation, pur
         modelLines: modelLines,
         operationLines: operationLines,
         priceLines: priceLines,
-        desiredLine: formatPriceFullWidth(desiredPrice) + '円',
+        desiredLine: formatPriceFullWidth(circledAmount) + '円',
         circlePrice: circlePrice,
         printNotice: printNotice,
         noticeLines: printNotice ? [
@@ -4054,6 +4088,7 @@ function saveToHistory(serialNumber, modelNumber, category, operation, purchaseP
             beltCost: beltCost || '',
             desiredPrice: desiredPrice,
             storeName: getStoreNameValue(),
+            salePrice: getSalePriceValue(),
             circlePrice: getCirclePriceEnabled(),
             printer: extra.printer || loadPrinterSelection(),
             barcodeId: extra.barcodeId || '',
@@ -4644,7 +4679,12 @@ function loadFromHistory(item) {
         storeNameField.value = item.storeName || '';
         saveStoreName(storeNameField.value);
     }
-    syncStoreNameVisibility();
+
+    const salePriceField = document.getElementById('salePrice');
+    if (salePriceField) {
+        salePriceField.value = item.salePrice != null ? String(item.salePrice || '') : '';
+    }
+    syncCircleModeUi();
 
     // 履歴の連番で再印字する。次に使う連番は印字後に戻す
     if (item.serialNumber !== undefined && item.serialNumber !== null && item.serialNumber !== '') {

@@ -373,8 +373,15 @@ body {
     resize: vertical;
 }
 
-.store-name-group[hidden] {
+.store-name-group[hidden],
+.sale-price-group[hidden],
+#printNoticeGroup[hidden] {
     display: none !important;
+}
+
+.sale-price-group input {
+    border-color: rgba(37, 99, 235, 0.24);
+    background: rgba(239, 246, 255, 0.85);
 }
 
 .store-name-dropdown {

@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
     <!-- 更新が端末のキャッシュに阻まれないよう、修正のたびにこの番号を上げる -->
-    <link rel="stylesheet" href="style.css?v=20261201m">
+    <link rel="stylesheet" href="style.css?v=20261201n">
 </head>
 <body>
     <div class="container">
@@ -320,7 +320,12 @@
                         <textarea id="storeName" rows="3" maxlength="80"></textarea>
                     </div>
 
-                    <div class="form-group toggle-group">
+                    <div class="form-group form-group-wide sale-price-group price-accent" id="salePriceGroup" hidden>
+                        <label for="salePrice">売却金額</label>
+                        <input type="text" id="salePrice" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done">
+                    </div>
+
+                    <div class="form-group toggle-group" id="printNoticeGroup">
                         <label class="toggle-label">
                             <span class="toggle-text">離れ印刷</span>
                             <div class="toggle-switch">
@@ -352,7 +357,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <script src="epos-2.27.0.js" onerror="console.warn('ePOS SDK not loaded')"></script>
-    <script src="niimbot.js?v=20261201m"></script>
-    <script src="app.js?v=20261201m"></script>
+    <script src="niimbot.js?v=20261201n"></script>
+    <script src="app.js?v=20261201n"></script>
 </body>
 </html>
