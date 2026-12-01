@@ -4483,7 +4483,7 @@ async function startQrCamera() {
         video.muted = true;
         video.srcObject = qrScanStream;
         await video.play();
-        setQrScanStatus('QRを画面に入れてください（近づけてもOK）');
+        setQrScanStatus('');
 
         if (!qrScanCanvas) {
             qrScanCanvas = document.createElement('canvas');
