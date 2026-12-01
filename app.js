@@ -2582,7 +2582,7 @@ function createPrintableQRCode(text, maxSizePx) {
     const qr = buildQRModules(text, QRCode.CorrectLevel.L);
     let quietCells = 2;
     let totalCells = qr.count + quietCells * 2;
-    const hardMax = Math.max(96, Math.min(maxSizePx || 160, 168)); // 約12〜21mm
+    const hardMax = Math.max(96, Math.min(maxSizePx || 200, 208)); // 約12〜26mm
     let cellDots = 3;
     while (cellDots > 2 && totalCells * cellDots > hardMax) {
         cellDots -= 1;
@@ -2822,8 +2822,8 @@ async function renderThermalLabelCanvas(labelData, options) {
     // MP-B20は排紙距離があるので余白多め。TM系はカットがあるので短くてよい
     const paddingBottom = options.paddingBottom != null ? options.paddingBottom : (14 * pxPerMm);
     const fontFamily = MPB20_FONT_FAMILY;
-    // QRは読み取れる最小付近に抑える（大きいと印字データが増えて遅くなる）
-    const qr = createPrintableQRCode(labelData.dataURL, 160);
+    // QRは適度な大きさに抑える（大きすぎると印字データが増えて遅くなる）
+    const qr = createPrintableQRCode(labelData.dataURL, 200);
     const qrSize = qr.size;
 
     const fonts = {
