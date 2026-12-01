@@ -2578,39 +2578,42 @@ function buildQRModules(text, correctLevel) {
 // ライブラリ任せの拡大縮小だとセルの境界がドットの境界とずれ、
 // 白黒に落とす際に太いセルと細いセルが混ざって読み取れなくなる
 function createPrintableQRCode(text, maxSizePx) {
-    // 読み取り優先: セルは最低3ドット、周囲余白は十分に取る
-    // 情報量が多いときだけ全体を少し大きくする
+    // 読み取り優先: セルは最低3ドット。情報量が少ないときは大きくしすぎない
     const qr = buildQRModules(text, QRCode.CorrectLevel.L);
-    let targetPx = 248; // 約31mm
-    if (qr.count >= 50) targetPx = 272; // 約34mm
-    if (qr.count >= 65) targetPx = 296; // 約37mm
+    let targetPx = 192; // 少情報: 約24mm
+    if (qr.count >= 40) targetPx = 216; // 約27mm
+    if (qr.count >= 50) targetPx = 256; // 約32mm
+    if (qr.count >= 65) targetPx = 288; // 約36mm
     if (qr.count >= 80) targetPx = 320; // 約40mm
     const hardMax = Math.max(targetPx, Math.min(maxSizePx || 336, 336));
     const minCellDots = 3; // 2ドットはサーマルで潰れやすい
+    // 少情報でセルを太くしすぎるとQR全体が不必要に大きくなる
+    const maxCellDots = qr.count < 50 ? 4 : 6;
 
-    // 規格上は4モジュール余白が望ましい。狭くても2は維持
+    // 余白は3を基本。入らなければ2まで（1は読み取りが落ちる）
     let quietCells = 3;
     let totalCells = qr.count + quietCells * 2;
     let cellDots = Math.round(targetPx / totalCells);
-    cellDots = Math.max(minCellDots, Math.min(6, cellDots));
+    cellDots = Math.max(minCellDots, Math.min(maxCellDots, cellDots));
 
     if (totalCells * cellDots > hardMax) {
         quietCells = 2;
         totalCells = qr.count + quietCells * 2;
-        cellDots = Math.max(minCellDots, Math.min(6, Math.round(targetPx / totalCells)));
+        cellDots = Math.max(minCellDots, Math.min(maxCellDots, Math.round(targetPx / totalCells)));
     }
     while (cellDots > minCellDots && totalCells * cellDots > hardMax) {
         cellDots -= 1;
     }
-    // 目標付近までセルを太くする
-    while (cellDots < 6 && totalCells * (cellDots + 1) <= Math.min(hardMax, targetPx + 24)) {
+    // 目標より小さいときだけ、上限内で1段階太くする（大きくしすぎない）
+    if (cellDots < maxCellDots &&
+        totalCells * cellDots < targetPx - 16 &&
+        totalCells * (cellDots + 1) <= hardMax) {
         cellDots += 1;
     }
-    // それでも入らないときだけ余白を2→それでも3ドット優先でサイズ超過を許容しにくい範囲で調整
     if (totalCells * cellDots > hardMax && quietCells > 2) {
         quietCells = 2;
         totalCells = qr.count + quietCells * 2;
-        cellDots = Math.max(minCellDots, Math.min(6, Math.floor(hardMax / totalCells)));
+        cellDots = Math.max(minCellDots, Math.min(maxCellDots, Math.floor(hardMax / totalCells)));
     }
 
     const size = totalCells * cellDots;
