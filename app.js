@@ -44,6 +44,149 @@ function saveStoreName(value) {
     }
 }
 
+function loadStoreNameList() {
+    try {
+        const raw = localStorage.getItem('storeNameList');
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(parsed)) return [];
+        return parsed
+            .map(function(item) { return String(item || '').trim(); })
+            .filter(function(item, index, arr) {
+                return item && arr.indexOf(item) === index;
+            });
+    } catch (error) {
+        return [];
+    }
+}
+
+function saveStoreNameList(list) {
+    try {
+        localStorage.setItem('storeNameList', JSON.stringify(list || []));
+    } catch (error) {
+        console.warn('店舗名一覧の保存に失敗しました', error);
+    }
+}
+
+function registerStoreName(name) {
+    const value = String(name || '').trim();
+    if (!value) return { ok: false, reason: 'empty' };
+    const list = loadStoreNameList();
+    if (list.indexOf(value) !== -1) return { ok: false, reason: 'duplicate', list: list };
+    list.unshift(value);
+    // 多くなりすぎないよう上限
+    if (list.length > 40) list.splice(40);
+    saveStoreNameList(list);
+    return { ok: true, list: list };
+}
+
+function removeStoreName(name) {
+    const value = String(name || '').trim();
+    const list = loadStoreNameList().filter(function(item) { return item !== value; });
+    saveStoreNameList(list);
+    return list;
+}
+
+function renderMenuStoreList() {
+    const host = document.getElementById('menuStoreList');
+    if (!host) return;
+    const list = loadStoreNameList();
+    host.innerHTML = '';
+    if (!list.length) {
+        const empty = document.createElement('p');
+        empty.className = 'menu-info menu-info-sub';
+        empty.textContent = '登録済みの店舗はまだありません';
+        host.appendChild(empty);
+        return;
+    }
+
+    list.forEach(function(name) {
+        const row = document.createElement('div');
+        row.className = 'menu-store-item';
+
+        const label = document.createElement('div');
+        label.className = 'menu-store-item-name';
+        label.textContent = name;
+
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'menu-store-item-delete';
+        del.textContent = '削除';
+        del.addEventListener('click', function() {
+            removeStoreName(name);
+            renderMenuStoreList();
+            renderStoreNameDropdown();
+            showMessage('店舗名を削除しました', 'success');
+        });
+
+        row.appendChild(label);
+        row.appendChild(del);
+        host.appendChild(row);
+    });
+}
+
+function renderStoreNameDropdown() {
+    const listHost = document.getElementById('storeNameDropdownList');
+    if (!listHost) return;
+    const list = loadStoreNameList();
+    listHost.innerHTML = '';
+
+    if (!list.length) {
+        const empty = document.createElement('div');
+        empty.className = 'store-name-dropdown-empty';
+        empty.textContent = 'メニューから店舗名を登録すると、ここに一覧表示されます';
+        listHost.appendChild(empty);
+        return;
+    }
+
+    list.forEach(function(name) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'store-name-dropdown-item';
+        btn.textContent = name;
+        btn.addEventListener('click', function() {
+            applyStoreNameSelection(name);
+        });
+        listHost.appendChild(btn);
+    });
+}
+
+function applyStoreNameSelection(name) {
+    const field = document.getElementById('storeName');
+    if (!field) return;
+    field.value = String(name || '');
+    saveStoreName(field.value);
+    autoGrowTextarea(field);
+    closeStoreNameDropdown();
+    updatePreview();
+    showMessage('店舗名をセットしました', 'success');
+}
+
+function openStoreNameDropdown() {
+    const dropdown = document.getElementById('storeNameDropdown');
+    const picker = document.getElementById('storeNamePickerBtn');
+    if (!dropdown) return;
+    renderStoreNameDropdown();
+    dropdown.hidden = false;
+    if (picker) picker.setAttribute('aria-expanded', 'true');
+}
+
+function closeStoreNameDropdown() {
+    const dropdown = document.getElementById('storeNameDropdown');
+    const picker = document.getElementById('storeNamePickerBtn');
+    if (dropdown) dropdown.hidden = true;
+    if (picker) picker.setAttribute('aria-expanded', 'false');
+}
+
+function toggleStoreNameDropdown() {
+    const dropdown = document.getElementById('storeNameDropdown');
+    if (!dropdown) return;
+    if (dropdown.hidden) {
+        openStoreNameDropdown();
+    } else {
+        closeStoreNameDropdown();
+    }
+}
+
 function loadCirclePrice() {
     try {
         return localStorage.getItem('circlePrice') === '1';
@@ -81,6 +224,7 @@ function syncStoreNameVisibility() {
         autoGrowTextarea(document.getElementById('storeName'));
     } else {
         group.hidden = true;
+        closeStoreNameDropdown();
     }
 }
 
@@ -108,6 +252,7 @@ function clearStoreNameAfterPrint() {
         }
     }
     saveStoreName('');
+    closeStoreNameDropdown();
 }
 
 function loadSerialNumber() {
@@ -349,6 +494,7 @@ document.addEventListener('DOMContentLoaded', function() {
         sideMenu.classList.add('active');
         overlay.classList.add('active');
         updateSerialDisplay();
+        renderMenuStoreList();
     });
     
     closeMenu.addEventListener('click', function() {
@@ -596,9 +742,29 @@ document.addEventListener('DOMContentLoaded', function() {
         storeNameField.addEventListener('input', function() {
             saveStoreName(this.value);
             autoGrowTextarea(this);
+            closeStoreNameDropdown();
             updatePreview();
         });
     }
+
+    const storeNamePickerBtn = document.getElementById('storeNamePickerBtn');
+    if (storeNamePickerBtn) {
+        storeNamePickerBtn.setAttribute('aria-expanded', 'false');
+        storeNamePickerBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleStoreNameDropdown();
+        });
+    }
+
+    document.addEventListener('click', function(e) {
+        const group = document.getElementById('storeNameGroup');
+        const dropdown = document.getElementById('storeNameDropdown');
+        if (!group || !dropdown || dropdown.hidden) return;
+        if (!group.contains(e.target)) {
+            closeStoreNameDropdown();
+        }
+    });
 
     const circlePriceField = document.getElementById('circlePrice');
     if (circlePriceField) {
@@ -612,6 +778,34 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     syncStoreNameVisibility();
+    renderMenuStoreList();
+
+    const registerStoreNameBtn = document.getElementById('registerStoreName');
+    const menuStoreNameInput = document.getElementById('menuStoreNameInput');
+    if (registerStoreNameBtn && menuStoreNameInput) {
+        const doRegister = function() {
+            const result = registerStoreName(menuStoreNameInput.value);
+            if (!result.ok) {
+                if (result.reason === 'duplicate') {
+                    showMessage('同じ店舗名はすでに登録されています', 'error');
+                } else {
+                    showMessage('店舗名を入力してください', 'error');
+                }
+                return;
+            }
+            menuStoreNameInput.value = '';
+            renderMenuStoreList();
+            renderStoreNameDropdown();
+            showMessage('店舗名を登録しました', 'success');
+        };
+        registerStoreNameBtn.addEventListener('click', doRegister);
+        menuStoreNameInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                doRegister();
+            }
+        });
+    }
 
     const printNoticeField = document.getElementById('printNotice');
     if (printNoticeField) {

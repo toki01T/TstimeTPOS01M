@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
     <!-- 更新が端末のキャッシュに阻まれないよう、修正のたびにこの番号を上げる -->
-    <link rel="stylesheet" href="style.css?v=20261201g">
+    <link rel="stylesheet" href="style.css?v=20261201h">
 </head>
 <body>
     <div class="container">
@@ -90,6 +90,17 @@
                 <div class="menu-item">
                     <button id="showHistory" class="menu-button">履歴を表示</button>
                 </div>
+
+                <div class="menu-divider"></div>
+
+                <div class="menu-item">
+                    <label for="menuStoreNameInput">店舗名登録:</label>
+                    <input type="text" id="menuStoreNameInput" placeholder="店舗名を入力" maxlength="60" autocomplete="off">
+                    <button type="button" id="registerStoreName" class="menu-button">登録</button>
+                    <p class="menu-info menu-info-sub">登録した店舗は○ON時のVから選べます</p>
+                    <div class="menu-store-list" id="menuStoreList"></div>
+                </div>
+
                 <div class="menu-item">
                     <button id="scanBarcodeBtn" class="menu-button">バーコード読取</button>
                     <p class="menu-info menu-info-sub">NIMBOT値札のバーコードから内容を復元します</p>
@@ -277,8 +288,14 @@
                     </div>
 
                     <div class="form-group form-group-wide store-name-group" id="storeNameGroup" hidden>
-                        <label for="storeName">店舗名</label>
+                        <div class="store-name-label-row">
+                            <label for="storeName">店舗名</label>
+                            <button type="button" id="storeNamePickerBtn" class="store-name-picker-btn" aria-label="登録店舗一覧" title="登録店舗一覧">V</button>
+                        </div>
                         <textarea id="storeName" rows="2" maxlength="60"></textarea>
+                        <div class="store-name-dropdown" id="storeNameDropdown" hidden>
+                            <div class="store-name-dropdown-list" id="storeNameDropdownList"></div>
+                        </div>
                     </div>
 
                     <div class="form-group toggle-group">
@@ -313,7 +330,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <script src="epos-2.27.0.js" onerror="console.warn('ePOS SDK not loaded')"></script>
-    <script src="niimbot.js?v=20261201g"></script>
-    <script src="app.js?v=20261201g"></script>
+    <script src="niimbot.js?v=20261201h"></script>
+    <script src="app.js?v=20261201h"></script>
 </body>
 </html>
