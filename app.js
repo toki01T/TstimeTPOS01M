@@ -2588,20 +2588,20 @@ function createPrintableQRCode(text, maxSizePx) {
     let totalCells = qr.count + quietCells * 2;
     // 目標サイズに最も近い整数セル幅（2〜5）。小さすぎ・大きすぎを避ける
     let cellDots = Math.round(targetPx / totalCells);
-    cellDots = Math.max(2, Math.min(5, cellDots));
+    cellDots = Math.max(2, Math.min(6, cellDots));
     while (cellDots > 2 && totalCells * cellDots > hardMax) {
         cellDots -= 1;
     }
     if (totalCells * cellDots > hardMax) {
         quietCells = 1;
         totalCells = qr.count + quietCells * 2;
-        cellDots = Math.max(2, Math.min(5, Math.round(targetPx / totalCells)));
+        cellDots = Math.max(2, Math.min(6, Math.round(targetPx / totalCells)));
         while (cellDots > 2 && totalCells * cellDots > hardMax) {
             cellDots -= 1;
         }
     }
-    // 目標より明らかに小さいときは、上限までセルを太くする
-    while (cellDots < 5 && totalCells * (cellDots + 1) <= Math.min(hardMax, targetPx + 24)) {
+    // 目標より小さいときは、約30mm付近までセルを太くする
+    while (cellDots < 6 && totalCells * (cellDots + 1) <= Math.min(hardMax, targetPx + 24)) {
         cellDots += 1;
     }
 
