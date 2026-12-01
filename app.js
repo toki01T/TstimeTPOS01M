@@ -2468,16 +2468,19 @@ function waitForNextFrame() {
 }
 
 // QRのセル配置だけを取り出す（ライブラリの描画は使わない）
-function buildQRModules(text) {
+function buildQRModules(text, correctLevel) {
     const host = document.getElementById('qrcodeTemp');
     if (!host) throw new Error('QRコード生成領域がありません');
+
+    const level = correctLevel != null ? correctLevel : QRCode.CorrectLevel.L;
 
     host.innerHTML = '';
     const qr = new QRCode(host, {
         text: text,
         width: 64,
         height: 64,
-        correctLevel: QRCode.CorrectLevel.M
+        // Lの方がモジュールが粗く、密なデータでも読みやすい
+        correctLevel: level
     });
 
     const model = qr._oQRCode;
@@ -2499,14 +2502,25 @@ function buildQRModules(text) {
 // ライブラリ任せの拡大縮小だとセルの境界がドットの境界とずれ、
 // 白黒に落とす際に太いセルと細いセルが混ざって読み取れなくなる
 function createPrintableQRCode(text, maxSizePx) {
-    const qr = buildQRModules(text);
-    const quietCells = 4; // 読み取りに必要な静止領域
-    const totalCells = qr.count + quietCells * 2;
+    // まずはLでモジュール数を抑え、セルを大きく保つ
+    let qr = buildQRModules(text, QRCode.CorrectLevel.L);
+    let quietCells = 4;
+    let totalCells = qr.count + quietCells * 2;
+    let cellDots = Math.floor(maxSizePx / totalCells);
 
-    let cellDots = 3;
-    while (cellDots > 1 && totalCells * cellDots > maxSizePx) {
-        cellDots -= 1;
+    // 1ドットセルは読み取り不能になりやすいので、余白を詰めてでも3ドットを優先
+    if (cellDots < 3) {
+        quietCells = 2;
+        totalCells = qr.count + quietCells * 2;
+        cellDots = Math.floor(maxSizePx / totalCells);
     }
+    if (cellDots < 3) {
+        // 用紙幅いっぱいまで広げて再計算
+        const wide = Math.max(maxSizePx, 384);
+        cellDots = Math.floor(wide / totalCells);
+    }
+    // 最低2ドット。1ドットは印字で潰れて読めない
+    cellDots = Math.max(2, cellDots | 0);
 
     const size = totalCells * cellDots;
     const canvas = document.createElement('canvas');
@@ -2737,8 +2751,8 @@ async function renderThermalLabelCanvas(labelData, options) {
     // MP-B20は排紙距離があるので余白多め。TM系はカットがあるので短くてよい
     const paddingBottom = options.paddingBottom != null ? options.paddingBottom : (14 * pxPerMm);
     const fontFamily = MPB20_FONT_FAMILY;
-    // 型番が長いほどQRのセル数が増えるので、大きさは1セル3ドットを保てるよう可変にする
-    const qr = createPrintableQRCode(labelData.dataURL, contentWidthPx);
+    // 型番が長いほどQRのセル数が増えるので、用紙幅近くまで使いセルを粗く保つ
+    const qr = createPrintableQRCode(labelData.dataURL, widthPx - 8);
     const qrSize = qr.size;
 
     const fonts = {
@@ -4262,10 +4276,9 @@ async function tuneQrCameraTrack(track) {
     if (caps.focusMode && caps.focusMode.indexOf('continuous') !== -1) {
         advanced.focusMode = 'continuous';
     }
-    // 密なQRは少し寄った方が読みやすい
-    if (caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number') {
-        const mid = caps.zoom.min + (caps.zoom.max - caps.zoom.min) * 0.28;
-        advanced.zoom = Math.max(caps.zoom.min, Math.min(caps.zoom.max, mid));
+    // ズームすると画角が狭まり、離さないと全体が入らなくなるため使わない
+    if (caps.zoom && typeof caps.zoom.min === 'number') {
+        advanced.zoom = caps.zoom.min;
     }
     if (!Object.keys(advanced).length) return;
     try {
@@ -4275,43 +4288,87 @@ async function tuneQrCameraTrack(track) {
     }
 }
 
-function detectQrFromCanvas(canvas, ctx) {
-    // 1) 端末のBarcodeDetector（速い）
-    // 2) jsQR（密なQRやiPhone向けフォールバック）
-    const tasks = [];
+function detectQrWithJsQR(imageData) {
+    if (typeof jsQR !== 'function' || !imageData) return null;
+    try {
+        const result = jsQR(imageData.data, imageData.width, imageData.height, {
+            inversionAttempts: 'attemptBoth'
+        });
+        return result && result.data ? result.data : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+async function detectQrFromVideoFrame(video, canvas, ctx) {
+    const vw = video.videoWidth | 0;
+    const vh = video.videoHeight | 0;
+    if (vw < 16 || vh < 16 || !ctx) return null;
+
+    // 1) 端末APIがあればフルフレームで先に試す（近い距離でも全体を見やすい）
+    if (qrScanDetector) {
+        try {
+            const codes = await qrScanDetector.detect(video);
+            if (codes && codes.length && codes[0].rawValue) {
+                return codes[0].rawValue;
+            }
+        } catch (e) {
+            // 続行
+        }
+    }
+
+    // 2) 正方形フル領域を高解像度のまま解析（ズームなし）
+    const side = Math.min(vw, vh);
+    const sx = Math.max(0, Math.floor((vw - side) / 2));
+    const sy = Math.max(0, Math.floor((vh - side) / 2));
+    const out = Math.min(1280, side);
+    canvas.width = out;
+    canvas.height = out;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(video, sx, sy, side, side, 0, 0, out, out);
 
     if (qrScanDetector) {
-        tasks.push(
-            qrScanDetector.detect(canvas).then(function(codes) {
+        try {
+            const codes = await qrScanDetector.detect(canvas);
+            if (codes && codes.length && codes[0].rawValue) {
+                return codes[0].rawValue;
+            }
+        } catch (e) {
+            // 続行
+        }
+    }
+
+    let value = detectQrWithJsQR(ctx.getImageData(0, 0, out, out));
+    if (value) return value;
+
+    // 3) 近距離の密なQR向け: 中央を切り出して等倍〜拡大で再試行
+    const ratios = [0.72, 0.55];
+    for (let i = 0; i < ratios.length; i++) {
+        const crop = Math.max(64, Math.floor(side * ratios[i]));
+        const cx = sx + Math.floor((side - crop) / 2);
+        const cy = sy + Math.floor((side - crop) / 2);
+        const scaleOut = Math.min(1280, Math.max(out, crop * 2));
+        canvas.width = scaleOut;
+        canvas.height = scaleOut;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(video, cx, cy, crop, crop, 0, 0, scaleOut, scaleOut);
+
+        if (qrScanDetector) {
+            try {
+                const codes = await qrScanDetector.detect(canvas);
                 if (codes && codes.length && codes[0].rawValue) {
                     return codes[0].rawValue;
                 }
-                return null;
-            }).catch(function() { return null; })
-        );
-    }
-
-    if (typeof jsQR === 'function') {
-        tasks.push(new Promise(function(resolve) {
-            try {
-                const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const result = jsQR(image.data, image.width, image.height, {
-                    inversionAttempts: 'attemptBoth'
-                });
-                resolve(result && result.data ? result.data : null);
             } catch (e) {
-                resolve(null);
+                // 続行
             }
-        }));
+        }
+
+        value = detectQrWithJsQR(ctx.getImageData(0, 0, scaleOut, scaleOut));
+        if (value) return value;
     }
 
-    if (!tasks.length) return Promise.resolve(null);
-    return Promise.all(tasks).then(function(results) {
-        for (let i = 0; i < results.length; i++) {
-            if (results[i]) return results[i];
-        }
-        return null;
-    });
+    return null;
 }
 
 async function startQrCamera() {
@@ -4347,7 +4404,7 @@ async function startQrCamera() {
         video.muted = true;
         video.srcObject = qrScanStream;
         await video.play();
-        setQrScanStatus('QRを枠の中央に近づけて合わせてください');
+        setQrScanStatus('QRを画面に入れてください（近づけてもOK）');
 
         if (!qrScanCanvas) {
             qrScanCanvas = document.createElement('canvas');
@@ -4359,23 +4416,9 @@ async function startQrCamera() {
             qrScanRaf = requestAnimationFrame(tick);
             if (qrScanBusy || !video || video.readyState < 2) return;
 
-            const vw = video.videoWidth | 0;
-            const vh = video.videoHeight | 0;
-            if (vw < 16 || vh < 16 || !qrScanCtx) return;
-
             qrScanBusy = true;
             try {
-                // 中央寄りを大きめに切り出し、密なQRでも解像度を保つ
-                const crop = Math.min(vw, vh) * 0.78;
-                const sx = Math.max(0, (vw - crop) / 2);
-                const sy = Math.max(0, (vh - crop) / 2);
-                const out = Math.min(900, Math.max(480, Math.round(crop)));
-                qrScanCanvas.width = out;
-                qrScanCanvas.height = out;
-                qrScanCtx.imageSmoothingEnabled = false;
-                qrScanCtx.drawImage(video, sx, sy, crop, crop, 0, 0, out, out);
-
-                const value = await detectQrFromCanvas(qrScanCanvas, qrScanCtx);
+                const value = await detectQrFromVideoFrame(video, qrScanCanvas, qrScanCtx);
                 if (value) {
                     handleScannedQrText(value);
                 }
