@@ -3794,9 +3794,12 @@ function setBarcodeScanStatus(text) {
 }
 
 let qrScanStream = null;
-let qrScanTimer = null;
+let qrScanRaf = 0;
 let qrScanDetector = null;
 let qrScanHandled = false;
+let qrScanBusy = false;
+let qrScanCanvas = null;
+let qrScanCtx = null;
 
 function setQrScanStatus(text) {
     const el = document.getElementById('qrScanStatus');
@@ -3807,6 +3810,7 @@ function openQrScanModal() {
     const modal = document.getElementById('qrScanModal');
     if (!modal) return;
     qrScanHandled = false;
+    qrScanBusy = false;
     modal.classList.add('active');
     modal.setAttribute('aria-hidden', 'false');
     setQrScanStatus('');
@@ -3907,41 +3911,144 @@ function handleScannedQrText(raw) {
     showMessage('QRコードの内容を読み取れませんでした', 'error');
 }
 
+async function tuneQrCameraTrack(track) {
+    if (!track || typeof track.getCapabilities !== 'function') return;
+    let caps;
+    try {
+        caps = track.getCapabilities();
+    } catch (e) {
+        return;
+    }
+    if (!caps) return;
+
+    const advanced = {};
+    if (caps.focusMode && caps.focusMode.indexOf('continuous') !== -1) {
+        advanced.focusMode = 'continuous';
+    }
+    // 密なQRは少し寄った方が読みやすい
+    if (caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number') {
+        const mid = caps.zoom.min + (caps.zoom.max - caps.zoom.min) * 0.28;
+        advanced.zoom = Math.max(caps.zoom.min, Math.min(caps.zoom.max, mid));
+    }
+    if (!Object.keys(advanced).length) return;
+    try {
+        await track.applyConstraints({ advanced: [advanced] });
+    } catch (e) {
+        // 端末によっては無視
+    }
+}
+
+function detectQrFromCanvas(canvas, ctx) {
+    // 1) 端末のBarcodeDetector（速い）
+    // 2) jsQR（密なQRやiPhone向けフォールバック）
+    const tasks = [];
+
+    if (qrScanDetector) {
+        tasks.push(
+            qrScanDetector.detect(canvas).then(function(codes) {
+                if (codes && codes.length && codes[0].rawValue) {
+                    return codes[0].rawValue;
+                }
+                return null;
+            }).catch(function() { return null; })
+        );
+    }
+
+    if (typeof jsQR === 'function') {
+        tasks.push(new Promise(function(resolve) {
+            try {
+                const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const result = jsQR(image.data, image.width, image.height, {
+                    inversionAttempts: 'attemptBoth'
+                });
+                resolve(result && result.data ? result.data : null);
+            } catch (e) {
+                resolve(null);
+            }
+        }));
+    }
+
+    if (!tasks.length) return Promise.resolve(null);
+    return Promise.all(tasks).then(function(results) {
+        for (let i = 0; i < results.length; i++) {
+            if (results[i]) return results[i];
+        }
+        return null;
+    });
+}
+
 async function startQrCamera() {
     stopQrCamera();
     const video = document.getElementById('qrScanVideo');
     if (!video) return;
 
-    if (!window.BarcodeDetector) {
+    const canDetect = !!(window.BarcodeDetector || typeof jsQR === 'function');
+    if (!canDetect) {
         setQrScanStatus('この端末はカメラ読取未対応です。端末のカメラアプリでQRを開いてください');
         return;
     }
 
     try {
-        qrScanDetector = new BarcodeDetector({ formats: ['qr_code'] });
+        if (window.BarcodeDetector) {
+            qrScanDetector = new BarcodeDetector({ formats: ['qr_code'] });
+        }
+
         qrScanStream = await navigator.mediaDevices.getUserMedia({
             audio: false,
             video: {
                 facingMode: { ideal: 'environment' },
-                width: { ideal: 1280 },
-                height: { ideal: 720 }
+                width: { ideal: 1920 },
+                height: { ideal: 1080 },
+                frameRate: { ideal: 30 }
             }
         });
+
+        const track = qrScanStream.getVideoTracks()[0];
+        await tuneQrCameraTrack(track);
+
+        video.setAttribute('playsinline', 'true');
+        video.muted = true;
         video.srcObject = qrScanStream;
         await video.play();
-        setQrScanStatus('QRを枠の中央に合わせてください');
+        setQrScanStatus('QRを枠の中央に近づけて合わせてください');
 
-        qrScanTimer = setInterval(async function() {
-            if (qrScanHandled || !qrScanDetector || !video || video.readyState < 2) return;
+        if (!qrScanCanvas) {
+            qrScanCanvas = document.createElement('canvas');
+            qrScanCtx = qrScanCanvas.getContext('2d', { willReadFrequently: true });
+        }
+
+        const tick = async function() {
+            if (qrScanHandled) return;
+            qrScanRaf = requestAnimationFrame(tick);
+            if (qrScanBusy || !video || video.readyState < 2) return;
+
+            const vw = video.videoWidth | 0;
+            const vh = video.videoHeight | 0;
+            if (vw < 16 || vh < 16 || !qrScanCtx) return;
+
+            qrScanBusy = true;
             try {
-                const codes = await qrScanDetector.detect(video);
-                if (codes && codes.length && codes[0].rawValue) {
-                    handleScannedQrText(codes[0].rawValue);
+                // 中央寄りを大きめに切り出し、密なQRでも解像度を保つ
+                const crop = Math.min(vw, vh) * 0.78;
+                const sx = Math.max(0, (vw - crop) / 2);
+                const sy = Math.max(0, (vh - crop) / 2);
+                const out = Math.min(900, Math.max(480, Math.round(crop)));
+                qrScanCanvas.width = out;
+                qrScanCanvas.height = out;
+                qrScanCtx.imageSmoothingEnabled = false;
+                qrScanCtx.drawImage(video, sx, sy, crop, crop, 0, 0, out, out);
+
+                const value = await detectQrFromCanvas(qrScanCanvas, qrScanCtx);
+                if (value) {
+                    handleScannedQrText(value);
                 }
             } catch (e) {
                 // 連続検出中の一時エラーは無視
+            } finally {
+                qrScanBusy = false;
             }
-        }, 450);
+        };
+        qrScanRaf = requestAnimationFrame(tick);
     } catch (error) {
         console.warn('QRカメラ起動失敗', error);
         setQrScanStatus('カメラを開けませんでした。端末のカメラアプリでQRを開いてください');
@@ -3949,10 +4056,11 @@ async function startQrCamera() {
 }
 
 function stopQrCamera() {
-    if (qrScanTimer) {
-        clearInterval(qrScanTimer);
-        qrScanTimer = null;
+    if (qrScanRaf) {
+        cancelAnimationFrame(qrScanRaf);
+        qrScanRaf = 0;
     }
+    qrScanBusy = false;
     qrScanDetector = null;
     const video = document.getElementById('qrScanVideo');
     if (qrScanStream) {

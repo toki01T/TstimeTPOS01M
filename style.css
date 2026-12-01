@@ -578,35 +578,46 @@ body {
     padding: 14px;
 }
 
-.qr-scan-bar {
-    margin: 0 0 22px;
-}
-
-.btn-qr-scan {
+.section-heading-with-action {
     display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.section-heading-with-action h2 {
+    margin-bottom: 0;
+}
+
+.btn-qr-icon {
+    display: inline-flex;
+    align-items: center;
     justify-content: center;
-    width: 100%;
-    min-height: 64px;
-    padding: 18px 20px;
-    border: none;
-    border-radius: 18px;
-    background: linear-gradient(135deg, #0f766e, #14b8a6);
-    color: #fff;
-    font: inherit;
-    font-size: 1.35rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgba(15, 118, 110, 0.22);
+    border-radius: 12px;
+    background: rgba(240, 253, 250, 0.95);
+    color: #0f766e;
     cursor: pointer;
-    box-shadow: 0 14px 28px rgba(15, 118, 110, 0.28);
+    flex-shrink: 0;
+    box-shadow: 0 6px 14px rgba(15, 118, 110, 0.12);
 }
 
-.btn-qr-scan:hover {
+.btn-qr-icon:hover {
     transform: translateY(-1px);
+    background: #ccfbf1;
 }
 
-.btn-qr-scan:active {
+.btn-qr-icon:active {
     transform: translateY(0);
+}
+
+.qr-icon {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
 }
 
 .qr-scan-modal-content {
@@ -1197,18 +1208,17 @@ body.qr-locked .container > *:not(.overlay):not(.password-modal) {
     }
 
     .btn-primary,
-    .btn-secondary,
-    .btn-qr-scan {
+    .btn-secondary {
         width: 100%;
     }
 
-    .btn-qr-scan {
-        min-height: 60px;
-        font-size: 1.28rem;
+    .btn-qr-icon {
+        width: 42px;
+        height: 42px;
     }
 
     .qr-scan-video {
-        min-height: 240px;
+        min-height: 260px;
     }
 
     .toggle-label,
