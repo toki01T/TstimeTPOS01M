@@ -2616,9 +2616,12 @@ function createPrintableQRCode(text, maxSizePx) {
         totalCells = qr.count + quietCells * 2;
         cellDots = Math.max(minCellDots, Math.min(maxCellDots, Math.floor(hardMax / totalCells)));
     }
-    // 最終ガード: 上限超過ならセルを落とす（2まで。印字遅延を優先して落とすよりは2を許容）
-    while (cellDots > 2 && totalCells * cellDots > hardMax) {
+    // 上限超過でもセル3ドットは維持（2ドットは読めない。少しの超過より読取を優先）
+    while (cellDots > minCellDots && totalCells * cellDots > hardMax) {
         cellDots -= 1;
+    }
+    if (cellDots < minCellDots) {
+        cellDots = minCellDots;
     }
 
     const size = totalCells * cellDots;
