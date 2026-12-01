@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
     <!-- 更新が端末のキャッシュに阻まれないよう、修正のたびにこの番号を上げる -->
-    <link rel="stylesheet" href="style.css?v=20261201t">
+    <link rel="stylesheet" href="style.css?v=20261201u">
 </head>
 <body>
     <div class="container">
@@ -325,7 +325,7 @@
                             <label for="storeName">店舗名</label>
                             <button type="button" id="storeNamePickerBtn" class="store-name-picker-btn" aria-label="登録店舗一覧" title="登録店舗一覧">V</button>
                         </div>
-                        <textarea id="storeName" rows="3" maxlength="80"></textarea>
+                        <textarea id="storeName" rows="3" maxlength="80" autocomplete="off"></textarea>
                     </div>
 
                     <div class="form-group form-group-wide sale-price-group price-accent" id="salePriceGroup" hidden>
@@ -346,8 +346,8 @@
             </section>
 
             <div class="button-section" id="buttonSection">
-                <button id="printBtn" class="btn-primary">印刷</button>
-                <button id="clearBtn" class="btn-secondary">クリア</button>
+                <button type="button" id="printBtn" class="btn-primary">印刷</button>
+                <button type="button" id="clearBtn" class="btn-secondary">クリア</button>
             </div>
 
             <div id="statusMessage" class="status-message"></div>
@@ -365,7 +365,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <script src="epos-2.27.0.js" onerror="console.warn('ePOS SDK not loaded')"></script>
-    <script src="niimbot.js?v=20261201t"></script>
-    <script src="app.js?v=20261201t"></script>
+    <script src="niimbot.js?v=20261201u"></script>
+    <script src="app.js?v=20261201u"></script>
 </body>
 </html>

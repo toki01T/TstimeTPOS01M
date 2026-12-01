@@ -1979,6 +1979,9 @@ async function printWithNimbotB1(serialNumber, modelNumber, category, operation,
                 serialNumber, modelNumber, category, operation,
                 purchasePrice, batteryCost, beltCost, desiredPrice
             );
+            // URLへ渡したあと、元画面の店舗名は消す（戻ってきたとき残らないように）
+            clearStoreNameAfterPrint();
+            updatePreview();
             showMessage('Bluefyを起動して自動印字します...', 'success');
             setTimeout(function() {
                 openNimbotPrintInBluefy(pageUrl);
@@ -3656,10 +3659,18 @@ function clearForm() {
     document.getElementById('batteryCost').value = '';
     document.getElementById('beltCost').value = '';
     document.getElementById('desiredPrice').value = '';
-    // 連番・金額○は残す。店舗名は印字後クリアのためここでも消す
-    clearStoreNameAfterPrint();
+    // 連番・金額○は残す。店舗名・売却金額はクリアする
+    const storeNameField = document.getElementById('storeName');
+    if (storeNameField) {
+        storeNameField.value = '';
+        autoGrowTextarea(storeNameField);
+    }
+    saveStoreName('');
+    closeStoreNameDropdown();
+    const salePriceField = document.getElementById('salePrice');
+    if (salePriceField) salePriceField.value = '';
     updatePreview();
-    showMessage('フォームをクリアしました（連番は維持されます）', 'success');
+    showMessage('フォームをクリアしました（店舗名もクリア、連番は維持）', 'success');
 }
 
 // メッセージ表示関数
