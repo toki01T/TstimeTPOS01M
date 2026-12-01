@@ -85,6 +85,17 @@ function buildStoreNameLines(storeName) {
     return lines;
 }
 
+function clearStoreNameAfterPrint() {
+    const el = document.getElementById('storeName');
+    if (el) {
+        el.value = '';
+        if (typeof autoGrowTextarea === 'function') {
+            autoGrowTextarea(el);
+        }
+    }
+    saveStoreName('');
+}
+
 function loadSerialNumber() {
     const saved = localStorage.getItem('serialNumber');
     return saved ? parseInt(saved) : 1;
@@ -754,9 +765,10 @@ function setupBottomButtonReveal() {
 
 function buildLabelPrintData(serialNumber, modelNumber, category, operation, purchasePrice, batteryCost, beltCost, desiredPrice) {
     const now = new Date();
-    const printNotice = document.getElementById('printNotice').checked;
-    const circlePrice = getCirclePriceEnabled();
     const storeNameLines = buildStoreNameLines(getStoreNameValue());
+    // 店舗名があるときは離れ注意文の代わりに店舗名を載せる
+    const printNotice = document.getElementById('printNotice').checked && storeNameLines.length === 0;
+    const circlePrice = getCirclePriceEnabled();
     // 型番は入力された表記のまま印字する。
     // 英数字を全角にすると1文字ずつ全角の枠に収まって字間が空き、
     // 日本語の行から浮いてしまう
@@ -827,7 +839,7 @@ function buildEposLabelData(serialNumber, modelNumber, category, operation, purc
         operation: operation || '',
         priceLines: priceLines,
         desiredLine: `${Number(desiredPrice).toLocaleString()}円`,
-        printNotice: document.getElementById('printNotice').checked,
+        printNotice: document.getElementById('printNotice').checked && !getStoreNameValue(),
         dateString: dateString,
         qrcodeNumber: qrcodeNumber,
         dataURL: generateDataURL(modelNumber, category, operation, purchasePrice, batteryCost, beltCost, desiredPrice, serialNumber)
@@ -1047,6 +1059,7 @@ async function printWithPrintAssist(serialNumber, modelNumber, category, operati
         }
 
         saveToHistory(serialNumber, modelNumber, category, operation, purchasePrice, batteryCost, beltCost, desiredPrice);
+        clearStoreNameAfterPrint();
         const advanced = finishPrintSerial(serialNumber);
         updatePreview();
         showMessage('TM Print Assistantを起動します...' + serialUpdatePhrase(advanced), 'success');
@@ -1096,6 +1109,7 @@ async function printWithTMAssistant(serialNumber, modelNumber, category, operati
         }
 
         saveToHistory(serialNumber, modelNumber, category, operation, purchasePrice, batteryCost, beltCost, desiredPrice);
+        clearStoreNameAfterPrint();
         const advanced = finishPrintSerial(serialNumber);
         updatePreview();
         showMessage('TM Assistantを起動します...' + serialUpdatePhrase(advanced), 'success');
@@ -1154,6 +1168,7 @@ async function printWithMPB20(serialNumber, modelNumber, category, operation, pu
         console.log('MP-B20 URL scheme length:', printURL.length);
 
         saveToHistory(serialNumber, modelNumber, category, operation, purchasePrice, batteryCost, beltCost, desiredPrice);
+        clearStoreNameAfterPrint();
         const advanced = finishPrintSerial(serialNumber);
         updatePreview();
 
@@ -1213,6 +1228,7 @@ async function printWithSMS210i(serialNumber, modelNumber, category, operation, 
         }
 
         saveToHistory(serialNumber, modelNumber, category, operation, purchasePrice, batteryCost, beltCost, desiredPrice);
+        clearStoreNameAfterPrint();
         const advanced = finishPrintSerial(serialNumber);
         updatePreview();
 
@@ -1698,6 +1714,7 @@ async function printWithNimbotB1(serialNumber, modelNumber, category, operation,
         }
 
         saveToHistory(serialNumber, modelNumber, category, operation, purchasePrice, batteryCost, beltCost, desiredPrice, historyExtra);
+        clearStoreNameAfterPrint();
         const advanced = finishPrintSerial(serialNumber);
         updatePreview();
         showMessage(
@@ -3190,6 +3207,7 @@ function executePrint(eposDevice, serialNumber, modelNumber, purchasePrice, batt
                 
                 showMessage('印刷を開始しました！', 'success');
 
+                clearStoreNameAfterPrint();
                 const advanced = finishPrintSerial(serialNumber);
                 updatePreview();
                 showMessage(serialUpdatePhrase(advanced), 'success');
@@ -3219,9 +3237,10 @@ function clearForm() {
     document.getElementById('batteryCost').value = '';
     document.getElementById('beltCost').value = '';
     document.getElementById('desiredPrice').value = '';
-    // 連番・店舗名・金額○は店舗設定として残す
+    // 連番・金額○は残す。店舗名は印字後クリアのためここでも消す
+    clearStoreNameAfterPrint();
     updatePreview();
-    showMessage('フォームをクリアしました（連番・店舗名は維持されます）', 'success');
+    showMessage('フォームをクリアしました（連番は維持されます）', 'success');
 }
 
 // メッセージ表示関数

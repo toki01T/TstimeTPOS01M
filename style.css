@@ -336,13 +336,6 @@ body {
     resize: vertical;
 }
 
-.field-hint {
-    margin: 8px 0 0;
-    color: var(--text-soft);
-    font-size: 0.82rem;
-    line-height: 1.5;
-}
-
 .toggle-stack {
     display: grid;
     gap: 12px;
