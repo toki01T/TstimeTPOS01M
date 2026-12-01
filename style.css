@@ -1074,34 +1074,36 @@ body {
 
 .side-menu {
     position: fixed;
-    top: 0;
-    right: -360px;
-    width: 360px;
-    /* 100vhはiOSだとツールバーに隠れる分まで含み、末尾の項目が画面外に残る */
+    inset: 0;
+    z-index: 1002;
+    display: none;
+    flex-direction: column;
+    width: 100%;
     height: 100vh;
     height: 100dvh;
-    z-index: 1002;
-    transition: right 0.28s ease;
-    display: flex;
-    flex-direction: column;
-    box-shadow: -18px 0 40px rgba(15, 23, 42, 0.18);
+    border: none;
+    background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
+    box-shadow: none;
+    backdrop-filter: none;
 }
 
 .side-menu.active {
-    right: 0;
+    display: flex;
 }
 
 .side-menu-header {
     flex: none;
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    padding: 22px;
-    color: #fff;
-    background: linear-gradient(135deg, var(--accent), var(--primary));
+    gap: 14px;
+    padding: max(16px, env(safe-area-inset-top)) 18px 14px;
+    color: var(--accent);
+    border-bottom: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.92);
 }
 
 .side-menu-header h3 {
+    margin: 0;
     font-size: 1.25rem;
 }
 
@@ -1110,11 +1112,17 @@ body {
     width: 40px;
     height: 40px;
     border: none;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.06);
     color: inherit;
     font-size: 1.8rem;
+    line-height: 1;
     cursor: pointer;
+    flex-shrink: 0;
+}
+
+.side-menu .close-menu {
+    color: var(--accent);
 }
 
 .side-menu-content {
@@ -1123,8 +1131,7 @@ body {
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    padding: 22px;
-    padding-bottom: calc(22px + env(safe-area-inset-bottom));
+    padding: 18px 16px calc(22px + env(safe-area-inset-bottom));
 }
 
 .menu-item {
@@ -1623,16 +1630,6 @@ body.qr-locked .container > *:not(.overlay):not(.password-modal) {
     .history-item-header {
         flex-direction: column;
         align-items: stretch;
-    }
-
-    .side-menu {
-        width: min(100vw, 340px);
-        /* For iPhone, avoid calc-based hiding; use right:-100% to fully hide. */
-        right: -100%;
-    }
-
-    .side-menu.active {
-        right: 0;
     }
 
     .history-modal {

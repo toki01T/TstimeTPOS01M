@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
     <!-- 更新が端末のキャッシュに阻まれないよう、修正のたびにこの番号を上げる -->
-    <link rel="stylesheet" href="style.css?v=20261201q">
+    <link rel="stylesheet" href="style.css?v=20261201r">
 </head>
 <body>
     <div class="container">
@@ -32,11 +32,11 @@
             </div>
         </header>
 
-        <!-- サイドメニュー（全画面設定への入口） -->
-        <div class="side-menu" id="sideMenu">
+        <!-- メインメニュー（全画面） -->
+        <div class="side-menu" id="sideMenu" aria-hidden="true">
             <div class="side-menu-header">
+                <button class="close-menu" id="closeMenu" aria-label="閉じる">×</button>
                 <h3>メニュー</h3>
-                <button class="close-menu" id="closeMenu">×</button>
             </div>
             <div class="side-menu-content">
                 <div class="menu-grid">
@@ -374,7 +374,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <script src="epos-2.27.0.js" onerror="console.warn('ePOS SDK not loaded')"></script>
-    <script src="niimbot.js?v=20261201q"></script>
-    <script src="app.js?v=20261201q"></script>
+    <script src="niimbot.js?v=20261201r"></script>
+    <script src="app.js?v=20261201r"></script>
 </body>
 </html>

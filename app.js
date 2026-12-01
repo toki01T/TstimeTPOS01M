@@ -355,7 +355,10 @@ function updateSerialDisplay() {
 function closeSideMenuOnly() {
     const sideMenu = document.getElementById('sideMenu');
     const overlay = document.getElementById('overlay');
-    if (sideMenu) sideMenu.classList.remove('active');
+    if (sideMenu) {
+        sideMenu.classList.remove('active');
+        sideMenu.setAttribute('aria-hidden', 'true');
+    }
     if (overlay &&
         !document.getElementById('passwordModal').classList.contains('active')) {
         overlay.classList.remove('active');
@@ -580,12 +583,13 @@ document.addEventListener('DOMContentLoaded', function() {
     
     hamburgerMenu.addEventListener('click', function() {
         sideMenu.classList.add('active');
-        overlay.classList.add('active');
+        sideMenu.setAttribute('aria-hidden', 'false');
         updateSerialDisplay();
     });
     
     closeMenu.addEventListener('click', function() {
         sideMenu.classList.remove('active');
+        sideMenu.setAttribute('aria-hidden', 'true');
         overlay.classList.remove('active');
     });
     
